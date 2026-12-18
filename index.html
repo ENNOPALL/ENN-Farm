@@ -1,0 +1,2500 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ORKA Farm Tracker</title>
+
+  <!-- Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            paper: '#FAFAFA',
+            emeraldBot: '#15803D',
+            cobaltWater: '#1D4ED8',
+            amberWarn: '#B45309',
+            crimsonDanger: '#B91C1C',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* Tabular numbers for money-tracker precision */
+    .num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Smooth scrolling and safe-area padding for mobile */
+    html {
+      scroll-behavior: smooth;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D4D4D8;
+      border-radius: 9999px;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #3F3F46;
+    }
+    /* Hide scrollbar for horizontal chips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-[#FAFAFA] dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 min-h-screen pb-24 md:pb-10 transition-colors duration-200 antialiased">
+
+  <!-- ==================== STICKY TOP BAR ==================== -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-[#121215]/90 backdrop-blur-md border-b border-zinc-200 dark:border-zinc-800">
+    <div class="max-w-5xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <!-- Brand + HST & Populasi Pill -->
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-[#15803D] text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-sm">
+          O
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-extrabold text-sm sm:text-base tracking-tight truncate">ORKA Tracker</h1>
+          </div>
+          <button onclick="openConfigModal()" title="Edit Konfigurasi Lahan" class="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-[#15803D] dark:hover:text-emerald-400 transition-colors">
+            <span id="hdr-hst" class="num font-semibold px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-800/60">0 HST</span>
+            <span id="hdr-pop" class="num font-medium">2.000 phn</span>
+            <svg class="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Controls: Sync Pill + Theme Toggle -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="sync-pill" onclick="openSyncModal()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-all bg-zinc-100 dark:bg-zinc-800/80 border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 hover:border-zinc-300">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-zinc-400"></span>
+          <span id="sync-label" class="hidden sm:inline">Mode Lokal</span>
+          <span id="sync-label-short" class="sm:hidden">Lokal</span>
+        </button>
+
+        <button onclick="toggleTheme()" aria-label="Ganti Tema" class="w-9 h-9 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Desktop Segmented Navigation -->
+    <div class="hidden md:block border-t border-zinc-100 dark:border-zinc-800/80 bg-[#FAFAFA]/80 dark:bg-[#09090B]/80">
+      <div class="max-w-5xl mx-auto px-5 py-2 flex items-center gap-1.5">
+        <button onclick="switchTab('beranda')" data-tab="beranda" class="desk-tab px-4 py-1.5 rounded-lg text-sm font-semibold transition-all">Beranda</button>
+        <button onclick="switchTab('gudang')" data-tab="gudang" class="desk-tab px-4 py-1.5 rounded-lg text-sm font-semibold transition-all">Gudang</button>
+        <button onclick="switchTab('catat')" data-tab="catat" class="desk-tab px-4 py-1.5 rounded-lg text-sm font-semibold transition-all">+ Catat</button>
+        <button onclick="switchTab('ph_hujan')" data-tab="ph_hujan" class="desk-tab px-4 py-1.5 rounded-lg text-sm font-semibold transition-all">pH &amp; Hujan</button>
+        <button onclick="switchTab('audit_sync')" data-tab="audit_sync" class="desk-tab px-4 py-1.5 rounded-lg text-sm font-semibold transition-all">Audit &amp; Sync</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-5 pt-4 space-y-5">
+
+    <!-- ==================== TAB 1: BERANDA ==================== -->
+    <section id="tab-beranda" class="tab-panel space-y-4">
+      <!-- Farm Identity Summary Card -->
+      <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 id="dash-nama-lahan" class="text-lg font-extrabold tracking-tight">Kebun Cabai ORKA</h2>
+            <span id="dash-musim" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/60 text-[#1D4ED8] dark:text-blue-400 border border-blue-200/70 dark:border-blue-800/60">Musim Hujan</span>
+          </div>
+          <p id="dash-lokasi" class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Cilacap Utara (20–40 mdpl) · Tanam 26 Des 2026</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openConfigModal()" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+            Edit Lahan
+          </button>
+          <button onclick="switchTab('catat')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#15803D] hover:bg-emerald-800 text-white transition-colors">
+            + Catat Transaksi
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Grid (Money-Tracker Style) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- KPI 1: Umur HST -->
+        <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Umur Tanaman</p>
+          <p id="kpi-hst" class="num text-2xl font-bold mt-1 text-[#15803D] dark:text-emerald-400">H-8</p>
+          <p id="kpi-fase" class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Persiapan / Pra-Tanam</p>
+        </div>
+
+        <!-- KPI 2: pH Tanah Terakhir -->
+        <div onclick="switchTab('ph_hujan')" class="cursor-pointer bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">pH Rata-Rata</p>
+          <p id="kpi-ph" class="num text-2xl font-bold mt-1">—</p>
+          <p id="kpi-ph-status" class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Belum pernah diukur</p>
+        </div>
+
+        <!-- KPI 3: Cuaca Hari Ini -->
+        <div onclick="switchTab('ph_hujan')" class="cursor-pointer bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Cuaca Hari Ini</p>
+          <p id="kpi-cuaca" class="text-xl font-bold mt-1 text-zinc-800 dark:text-zinc-100">Terang</p>
+          <p id="kpi-cuaca-sub" class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Default (belum ada hujan)</p>
+        </div>
+
+        <!-- KPI 4: Gudang & Stok Kritis -->
+        <div onclick="switchTab('gudang')" class="cursor-pointer bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Item Gudang</p>
+          <p id="kpi-gudang" class="num text-2xl font-bold mt-1">0</p>
+          <p id="kpi-gudang-sub" class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Gudang masih kosong</p>
+        </div>
+      </div>
+
+      <!-- Nutrient Summary Strip (N-P-K-Ca) -->
+      <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold">Total Hara Masuk (g / pohon)</h3>
+          <button onclick="switchTab('audit_sync')" class="text-xs font-semibold text-[#15803D] dark:text-emerald-400 hover:underline">Lihat Audit →</button>
+        </div>
+        <div class="grid grid-cols-4 gap-2 text-center">
+          <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-100 dark:border-zinc-800">
+            <p class="text-[11px] font-semibold text-zinc-500">N</p>
+            <p id="dash-n" class="num text-base font-bold mt-0.5">0.00</p>
+          </div>
+          <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-100 dark:border-zinc-800">
+            <p class="text-[11px] font-semibold text-zinc-500">P₂O₅</p>
+            <p id="dash-p" class="num text-base font-bold mt-0.5">0.00</p>
+          </div>
+          <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-100 dark:border-zinc-800">
+            <p class="text-[11px] font-semibold text-zinc-500">K₂O</p>
+            <p id="dash-k" class="num text-base font-bold mt-0.5">0.00</p>
+          </div>
+          <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-100 dark:border-zinc-800">
+            <p class="text-[11px] font-semibold text-zinc-500">CaO</p>
+            <p id="dash-ca" class="num text-base font-bold mt-0.5">0.00</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Activity Feed (Money-Tracker Style) -->
+      <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-bold">Aktivitas Terbaru</h3>
+          <span id="dash-tx-count" class="num text-xs text-zinc-500">0 catatan</span>
+        </div>
+        <div id="dash-recent-list" class="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: GUDANG (MASTER STOK AKTUAL) ==================== -->
+    <section id="tab-gudang" class="tab-panel hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold tracking-tight">Master Gudang Stok Aktual</h2>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">Stok otomatis berkurang saat catat Pupuk Bawah / Spray dan kembali jika log dihapus.</p>
+        </div>
+        <button onclick="openGudangModal()" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#15803D] hover:bg-emerald-800 text-white shadow-sm transition-colors shrink-0">
+          + Tambah Barang Gudang
+        </button>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+        <button onclick="setGudangFilter('Semua')" data-gfilter="Semua" class="g-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border">Semua</button>
+        <button onclick="setGudangFilter('Bawah')" data-gfilter="Bawah" class="g-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border">Pupuk Bawah</button>
+        <button onclick="setGudangFilter('Spray')" data-gfilter="Spray" class="g-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border">Spray</button>
+        <button onclick="setGudangFilter('Keduanya')" data-gfilter="Keduanya" class="g-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border">Keduanya</button>
+      </div>
+
+      <!-- Gudang List / Empty State -->
+      <div id="gudang-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: + CATAT (PUPUK BAWAH & SPRAY) ==================== -->
+    <section id="tab-catat" class="tab-panel hidden space-y-4">
+      <!-- Sub-mode Segmented Control -->
+      <div class="bg-zinc-200/70 dark:bg-zinc-900 p-1 rounded-2xl grid grid-cols-2 gap-1 max-w-md mx-auto">
+        <button id="subbtn-pupuk" onclick="switchCatatMode('pupuk')" class="py-2 rounded-xl text-sm font-bold transition-all bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm">
+          Pupuk Bawah
+        </button>
+        <button id="subbtn-spray" onclick="switchCatatMode('spray')" class="py-2 rounded-xl text-sm font-bold transition-all text-zinc-600 dark:text-zinc-400">
+          Spray / Semprot
+        </button>
+      </div>
+
+      <!-- ===== SUB-MODE A: PUPUK BAWAH ===== -->
+      <div id="catat-pupuk-panel" class="space-y-4">
+        <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base">Catat Pupuk Bawah</h3>
+            <span id="pupuk-hst-badge" class="num text-xs font-semibold px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-400">0 HST</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Tanggal</label>
+              <input type="date" id="pupuk-tgl" onchange="updatePupukFormMeta()" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Jam Aplikasi</label>
+              <input type="time" id="pupuk-jam" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Metode</label>
+              <select id="pupuk-metode" onchange="togglePupukVolume(); checkPupukMixWarnings();" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm font-medium">
+                <option value="Kocor">Kocor (Cair)</option>
+                <option value="Tugal">Tugal / Tabur</option>
+              </select>
+            </div>
+            <div id="pupuk-vol-wrap">
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Volume Air (L)</label>
+              <input type="number" id="pupuk-vol" min="0" step="10" value="400" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+          </div>
+
+          <!-- Dynamic Multi-Item Rows -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-zinc-500">Daftar Bahan (dari Gudang)</label>
+              <button type="button" onclick="addPupukRow()" class="text-xs font-semibold text-[#15803D] dark:text-emerald-400 hover:underline">+ Tambah Bahan</button>
+            </div>
+            <div id="pupuk-items-container" class="space-y-2"></div>
+          </div>
+
+          <!-- Real-Time Kocor Tank Mix Warning -->
+          <div id="pupuk-warning-box" class="hidden rounded-xl p-3 border border-crimsonDanger/30 bg-red-50 dark:bg-red-950/40 text-xs text-[#B91C1C] dark:text-red-300 space-y-1"></div>
+
+          <div>
+            <label class="block text-xs font-semibold text-zinc-500 mb-1">Catatan (Opsional)</label>
+            <input type="text" id="pupuk-catatan" placeholder="Contoh: Kocor susulan 1, kondisi tanah lembap..." class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm" />
+          </div>
+
+          <button onclick="savePupukLog()" class="w-full py-3 rounded-xl font-bold text-sm bg-[#15803D] hover:bg-emerald-800 text-white shadow-sm transition-colors">
+            Simpan Transaksi Pupuk Bawah
+          </button>
+        </div>
+
+        <!-- History List Pupuk Bawah -->
+        <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <h3 class="text-sm font-bold">Riwayat Pupuk Bawah</h3>
+            <div class="flex items-center gap-1">
+              <button onclick="setPupukFilter('Semua')" data-pfilter="Semua" class="p-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold border">Semua</button>
+              <button onclick="setPupukFilter('Kocor')" data-pfilter="Kocor" class="p-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold border">Kocor</button>
+              <button onclick="setPupukFilter('Tugal')" data-pfilter="Tugal" class="p-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold border">Tugal</button>
+            </div>
+          </div>
+          <div id="pupuk-history-list" class="divide-y divide-zinc-100 dark:divide-zinc-800"></div>
+        </div>
+      </div>
+
+      <!-- ===== SUB-MODE B: SPRAY ===== -->
+      <div id="catat-spray-panel" class="hidden space-y-4">
+        <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base">Catat Spray / Semprot</h3>
+            <span id="spray-hst-badge" class="num text-xs font-semibold px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-400">0 HST</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Tanggal</label>
+              <input type="date" id="spray-tgl" onchange="evaluateSprayWarnings()" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Jam Semprot</label>
+              <input type="time" id="spray-jam" onchange="evaluateSprayWarnings()" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Vol. Tangki (L)</label>
+              <input type="number" id="spray-vol" min="1" step="1" value="40" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+          </div>
+
+          <!-- Dynamic Multi-Item Rows -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-zinc-500">Campuran Tangki (dari Gudang)</label>
+              <button type="button" onclick="addSprayRow()" class="text-xs font-semibold text-[#15803D] dark:text-emerald-400 hover:underline">+ Tambah Bahan</button>
+            </div>
+            <div id="spray-items-container" class="space-y-2"></div>
+          </div>
+
+          <!-- REAL-TIME FORBIDDEN MIX & SAFETY WARNING ENGINE -->
+          <div id="spray-warnings-container" class="hidden space-y-2"></div>
+
+          <div>
+            <label class="block text-xs font-semibold text-zinc-500 mb-1">Catatan (Opsional)</label>
+            <input type="text" id="spray-catatan" placeholder="Contoh: Spray sore pencegahan antraknosa..." class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm" />
+          </div>
+
+          <button onclick="saveSprayLog()" class="w-full py-3 rounded-xl font-bold text-sm bg-[#15803D] hover:bg-emerald-800 text-white shadow-sm transition-colors">
+            Simpan Transaksi Spray
+          </button>
+        </div>
+
+        <!-- History List Spray -->
+        <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-3">
+          <h3 class="text-sm font-bold">Riwayat Spray</h3>
+          <div id="spray-history-list" class="divide-y divide-zinc-100 dark:divide-zinc-800"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: pH & HUJAN ==================== -->
+    <section id="tab-ph_hujan" class="tab-panel hidden space-y-5">
+      <!-- ===== SECTION A: WEEKLY pH TRACKER ===== -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-extrabold tracking-tight">Pelacak pH Tanah Mingguan (≥5 Titik)</h2>
+        </div>
+
+        <!-- pH Status Banner -->
+        <div id="ph-status-card" class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">pH Rata-Rata Terakhir</p>
+            <div class="flex items-baseline gap-2.5 mt-1">
+              <span id="ph-last-avg" class="num text-3xl font-extrabold">—</span>
+              <span id="ph-last-date" class="text-xs text-zinc-500">Belum ada data</span>
+            </div>
+          </div>
+          <div id="ph-weekly-badge" class="px-3 py-1.5 rounded-xl text-xs font-bold border bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 self-start sm:self-center">
+            Belum Pernah Diukur
+          </div>
+        </div>
+
+        <!-- pH Input Form -->
+        <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Tanggal Ukur</label>
+              <input type="date" id="ph-tgl" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Jam</label>
+              <input type="time" id="ph-jam" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-zinc-500">Titik Sampel pH (Min. 5 Titik)</label>
+              <button type="button" onclick="addPhPointInput()" class="text-xs font-semibold text-[#15803D] dark:text-emerald-400 hover:underline">+ Tambah Titik</button>
+            </div>
+            <div id="ph-points-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2"></div>
+          </div>
+
+          <!-- Live Calculated Average & Agronomic Advice -->
+          <div id="ph-live-preview" class="hidden rounded-xl p-3 border bg-zinc-50 dark:bg-zinc-900/70 border-zinc-200 dark:border-zinc-800 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-zinc-500">Rata-rata Sementara:</span>
+              <span id="ph-live-avg" class="num text-base font-extrabold">6.20</span>
+            </div>
+            <p id="ph-live-advice" class="text-xs leading-relaxed"></p>
+          </div>
+
+          <button onclick="savePhLog()" class="w-full py-2.5 rounded-xl font-bold text-sm bg-[#15803D] hover:bg-emerald-800 text-white transition-colors">
+            Simpan Pengukuran pH
+          </button>
+        </div>
+
+        <!-- pH Trend Chart -->
+        <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4">
+          <h3 class="text-sm font-bold mb-2">Tren pH Tanah</h3>
+          <div class="relative h-48 w-full">
+            <canvas id="phChart"></canvas>
+          </div>
+        </div>
+
+        <!-- pH History -->
+        <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-2">
+          <h3 class="text-sm font-bold">Riwayat Pengukuran pH</h3>
+          <div id="ph-history-list" class="divide-y divide-zinc-100 dark:divide-zinc-800"></div>
+        </div>
+      </div>
+
+      <!-- ===== SECTION B: RAIN / WEATHER LOG ===== -->
+      <div class="space-y-3 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+        <h2 class="text-lg font-extrabold tracking-tight">Catatan Hujan &amp; Cuaca</h2>
+
+        <!-- Today's Weather Card -->
+        <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Status Cuaca Hari Ini</p>
+            <p id="cuaca-today-status" class="text-base font-extrabold mt-1 text-zinc-900 dark:text-white">Hari Ini: Terang (Default)</p>
+            <p id="cuaca-month-stats" class="text-xs text-zinc-500 mt-0.5">Bulan ini: 0 hari hujan (0 jam)</p>
+          </div>
+          <button onclick="prefillRainToday()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-[#1D4ED8] hover:bg-blue-800 text-white transition-colors shrink-0">
+            Catat Hujan Hari Ini
+          </button>
+        </div>
+
+        <!-- Rain Form -->
+        <div id="rain-form-card" class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3">
+          <h3 class="text-sm font-bold">Input Kejadian Hujan</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Tanggal</label>
+              <input type="date" id="rain-tgl" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Jam Mulai</label>
+              <input type="time" id="rain-mulai" onchange="calcRainDuration()" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Jam Selesai</label>
+              <input type="time" id="rain-selesai" onchange="calcRainDuration()" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-zinc-500 mb-1">Intensitas</label>
+              <select id="rain-intensitas" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm font-medium">
+                <option value="Gerimis">Gerimis</option>
+                <option value="Sedang" selected>Sedang</option>
+                <option value="Deras / Lebat">Deras / Lebat</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-xs bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/60 dark:border-blue-900/60 rounded-xl px-3 py-2">
+            <span class="text-zinc-600 dark:text-zinc-400">Estimasi Durasi Hujan:</span>
+            <span id="rain-durasi-label" class="num font-bold text-[#1D4ED8] dark:text-blue-400">0 menit</span>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-500 mb-1">Catatan (Opsional)</label>
+            <input type="text" id="rain-catatan" placeholder="Contoh: Disertai angin kencang, parit tergenang..." class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm" />
+          </div>
+          <button onclick="saveRainLog()" class="w-full py-2.5 rounded-xl font-bold text-sm bg-[#1D4ED8] hover:bg-blue-800 text-white transition-colors">
+            Simpan Log Hujan
+          </button>
+        </div>
+
+        <!-- Rain History -->
+        <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 space-y-2">
+          <h3 class="text-sm font-bold">Riwayat Hujan</h3>
+          <div id="rain-history-list" class="divide-y divide-zinc-100 dark:divide-zinc-800"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: AUDIT & SYNC ==================== -->
+    <section id="tab-audit_sync" class="tab-panel hidden space-y-5">
+      <!-- ===== SECTION A: NUTRIENT AUDIT BENCHMARK ===== -->
+      <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold tracking-tight">Audit Hara vs Benchmark</h2>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">Aktual Kebun (Pupuk Bawah + Foliar Spray) vs Prof. Udin Hujan &amp; Balitsa/Kementan (konversi 18.000 phn/ha).</p>
+          </div>
+          <div class="bg-zinc-100 dark:bg-zinc-900 p-1 rounded-xl flex items-center gap-1 self-start">
+            <button id="audit-mode-hst" onclick="setAuditMode('hst')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-zinc-800 shadow-sm">Sesuai Umur HST</button>
+            <button id="audit-mode-full" onclick="setAuditMode('full')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-500">Target Penuh 112 HST</button>
+          </div>
+        </div>
+
+        <div id="audit-phase-info" class="text-xs px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-900/60 text-[#15803D] dark:text-emerald-400 font-medium"></div>
+
+        <!-- Grouped Bar Chart -->
+        <div class="relative h-64 w-full">
+          <canvas id="auditChart"></canvas>
+        </div>
+
+        <!-- Benchmark Table -->
+        <div class="overflow-x-auto -mx-4 sm:mx-0">
+          <table class="w-full text-left border-collapse min-w-[560px]">
+            <thead>
+              <tr class="border-b border-zinc-200 dark:border-zinc-800 text-[11px] uppercase tracking-wider text-zinc-500">
+                <th class="py-2 px-3">Hara</th>
+                <th class="py-2 px-3 text-right">Aktual (g/phn)</th>
+                <th class="py-2 px-3 text-right">Aktual (kg/ha)</th>
+                <th class="py-2 px-3 text-right">Prof. Udin (kg/ha)</th>
+                <th class="py-2 px-3 text-right">Balitsa (kg/ha)</th>
+                <th class="py-2 px-3">Status &amp; Catatan</th>
+              </tr>
+            </thead>
+            <tbody id="audit-table-body" class="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ===== SECTION B: GOOGLE SHEETS SYNC & BACKUP ===== -->
+      <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold tracking-tight">Sinkronisasi Google Sheets (Offline-First)</h2>
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">Semua data tersimpan lokal otomatis. Saat online &amp; URL terpasang, data disinkronkan otomatis di latar belakang.</p>
+          </div>
+          <span id="sync-detail-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">Mode Lokal</span>
+        </div>
+
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-zinc-500">URL Web App Google Apps Script (Deployment URL)</label>
+          <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/AKfycb.../exec" class="w-full px-3 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs font-mono" />
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="saveAndTestGasUrl()" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#15803D] hover:bg-emerald-800 text-white transition-colors">
+              Simpan &amp; Tes Koneksi
+            </button>
+            <button onclick="manualSyncNow()" class="px-4 py-2 rounded-xl text-xs font-bold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+              Sync Sekarang (Push)
+            </button>
+            <button onclick="pullFromSheet()" class="px-4 py-2 rounded-xl text-xs font-bold border border-blue-200 dark:border-blue-800 text-[#1D4ED8] dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors">
+              Tarik Data dari Sheet (Pull)
+            </button>
+          </div>
+          <p id="sync-last-time" class="text-[11px] text-zinc-500 num">Sinkronisasi terakhir: Belum pernah</p>
+        </div>
+
+        <!-- Export / Import JSON Backup -->
+        <div class="pt-3 border-t border-zinc-100 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-zinc-500">Backup Lokal (JSON)</span>
+          <div class="flex items-center gap-2">
+            <button onclick="exportJsonBackup()" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+              Export JSON
+            </button>
+            <label class="cursor-pointer px-3 py-1.5 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+              Import JSON
+              <input type="file" accept=".json" onchange="importJsonBackup(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Collapsible Code.gs Block -->
+        <div class="pt-3 border-t border-zinc-100 dark:border-zinc-800">
+          <details class="group">
+            <summary class="cursor-pointer flex items-center justify-between text-xs font-bold text-zinc-700 dark:text-zinc-200 py-1 select-none">
+              <span>Salin Script Backend (Code.gs) untuk Google Sheets</span>
+              <span class="text-zinc-400 group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="mt-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[11px] text-zinc-500">Buka Google Sheet → Ekstensi → Apps Script → Paste kode ini → Deploy sebagai Web App (Who has access: Anyone).</p>
+                <button onclick="copyCodeGs()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 shrink-0 hover:opacity-90">
+                  Salin Code.gs
+                </button>
+              </div>
+              <pre id="code-gs-block" class="p-3 rounded-xl bg-zinc-950 text-zinc-200 text-[11px] font-mono overflow-x-auto max-h-72 leading-relaxed"></pre>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MOBILE BOTTOM NAVIGATION ==================== -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#121215]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 pb-safe">
+    <div class="grid grid-cols-5 items-center h-16 px-1">
+      <button onclick="switchTab('beranda')" data-tab="beranda" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span>Beranda</span>
+      </button>
+      <button onclick="switchTab('gudang')" data-tab="gudang" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+        <span>Gudang</span>
+      </button>
+      <button onclick="switchTab('catat')" data-tab="catat" class="flex flex-col items-center justify-center -mt-5">
+        <div class="w-12 h-12 rounded-2xl bg-[#15803D] text-white shadow-lg shadow-emerald-900/20 flex items-center justify-center border-4 border-[#FAFAFA] dark:border-[#09090B]">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+        </div>
+        <span class="text-[10px] font-bold text-[#15803D] dark:text-emerald-400 mt-0.5">Catat</span>
+      </button>
+      <button onclick="switchTab('ph_hujan')" data-tab="ph_hujan" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/></svg>
+        <span>pH &amp; Hujan</span>
+      </button>
+      <button onclick="switchTab('audit_sync')" data-tab="audit_sync" class="mob-tab flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span>Audit</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. CONFIG MODAL -->
+  <div id="modal-config" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-[#18181B] w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base">Konfigurasi Lahan</h3>
+        <button onclick="closeModal('modal-config')" class="text-zinc-400 hover:text-zinc-600 text-lg font-bold">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-500 mb-1">Nama Lahan</label>
+          <input type="text" id="cfg-nama" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-zinc-500 mb-1">Lokasi</label>
+          <input type="text" id="cfg-lokasi" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-zinc-500 mb-1">Tanggal Tanam</label>
+            <input type="date" id="cfg-tgl" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-500 mb-1">Populasi (Pohon)</label>
+            <input type="number" id="cfg-pop" min="1" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-zinc-500 mb-1">Musim</label>
+          <select id="cfg-musim" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm">
+            <option value="Hujan">Hujan</option>
+            <option value="Kemarau">Kemarau</option>
+          </select>
+        </div>
+      </div>
+      <button onclick="saveConfig()" class="w-full py-2.5 rounded-xl font-bold text-sm bg-[#15803D] hover:bg-emerald-800 text-white">Simpan Konfigurasi</button>
+    </div>
+  </div>
+
+  <!-- 2. TAMBAH / EDIT BARANG GUDANG MODAL -->
+  <div id="modal-gudang" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-[#18181B] w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-gudang-title" class="font-extrabold text-base">Tambah Barang Gudang</h3>
+        <button onclick="closeModal('modal-gudang')" class="text-zinc-400 hover:text-zinc-600 text-lg font-bold">✕</button>
+      </div>
+
+      <!-- Optional Preset Helper -->
+      <div class="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/60 space-y-1.5">
+        <label class="block text-[11px] font-bold uppercase tracking-wider text-[#15803D] dark:text-emerald-400">Isi Cepat Template Produk (Opsional)</label>
+        <select id="gudang-preset-select" onchange="applyGudangPreset(this.value)" class="w-full px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-zinc-900 text-xs font-medium">
+          <option value="">-- Pilih Preset Produk untuk Auto-Fill --</option>
+        </select>
+      </div>
+
+      <input type="hidden" id="g-id" />
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-500 mb-1">Nama Barang *</label>
+          <input type="text" id="g-nama" placeholder="Contoh: NPK 16-16-16 Mutiara" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm" />
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-zinc-500 mb-1">Kategori</label>
+            <select id="g-kategori" class="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs font-medium">
+              <option value="Bawah">Bawah</option>
+              <option value="Spray">Spray</option>
+              <option value="Keduanya">Keduanya</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-500 mb-1">Satuan Dasar</label>
+            <select id="g-satuan" class="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs font-medium">
+              <option value="kg">kg</option>
+              <option value="L">L</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-500 mb-1">Stok Aktual *</label>
+            <input type="number" id="g-stok" min="0" step="0.01" value="0" class="w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-zinc-500 mb-1">Harga / kg atau L (Rp)</label>
+            <input type="number" id="g-harga" min="0" step="500" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-500 mb-1">Grup IRAC / FRAC</label>
+            <input type="text" id="g-irac" placeholder="Contoh: IRAC 6 / FRAC M3" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-zinc-500 mb-1">Tag Kimia / Sifat Reaksi (untuk Engine Peringatan)</label>
+          <select id="g-tag" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs font-medium">
+            <option value="netral">netral (Aman dicampur umum)</option>
+            <option value="kalsium_nitrat">kalsium_nitrat (CNG / Karate Plus Boroni)</option>
+            <option value="kalsium_basa_manohara">kalsium_basa_manohara (CaCO3 Basa)</option>
+            <option value="fosfat_map_mkp">fosfat_map_mkp (MAP / MKP)</option>
+            <option value="sulfat_za_zk_mgs">sulfat_za_zk_mgs (ZA / ZK / MgSO4)</option>
+            <option value="asam_fosfit">asam_fosfit (Asam Fosfit 400SL)</option>
+            <option value="mankozeb">mankozeb (Mankozeb 80WP)</option>
+            <option value="azox_175ec">azox_175ec (Difenoconazole + Azoxystrobin)</option>
+            <option value="trisiloksan">trisiloksan (Perekat Penembus Trisiloksan)</option>
+            <option value="chloroisobromine">chloroisobromine (Oksidator Kuat - Wajib Tunggal)</option>
+            <option value="da6_zpt">da6_zpt (ZPT DA-6)</option>
+            <option value="ga3_hormon">ga3_hormon (Hormon GA3)</option>
+            <option value="abamectin_irac6">abamectin_irac6 (Abamectin IRAC 6)</option>
+            <option value="emamectin_irac6">emamectin_irac6 (Emamectin IRAC 6)</option>
+            <option value="asam_amino">asam_amino (Asam Amino)</option>
+            <option value="hayati_mikroba">hayati_mikroba (Trichoderma / FloraOne / PGPR)</option>
+          </select>
+        </div>
+
+        <!-- Kandungan Hara % -->
+        <div class="pt-1">
+          <label class="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-2">Kandungan Hara (%) — Opsional</label>
+          <div class="grid grid-cols-4 gap-2">
+            <div><label class="text-[10px] text-zinc-500">N %</label><input type="number" id="g-n" step="0.1" min="0" value="0" class="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num" /></div>
+            <div><label class="text-[10px] text-zinc-500">P₂O₅ %</label><input type="number" id="g-p" step="0.1" min="0" value="0" class="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num" /></div>
+            <div><label class="text-[10px] text-zinc-500">K₂O %</label><input type="number" id="g-k" step="0.1" min="0" value="0" class="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num" /></div>
+            <div><label class="text-[10px] text-zinc-500">CaO %</label><input type="number" id="g-ca" step="0.1" min="0" value="0" class="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num" /></div>
+            <div><label class="text-[10px] text-zinc-500">MgO %</label><input type="number" id="g-mg" step="0.1" min="0" value="0" class="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num" /></div>
+            <div><label class="text-[10px] text-zinc-500">S %</label><input type="number" id="g-s" step="0.1" min="0" value="0" class="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num" /></div>
+            <div><label class="text-[10px] text-zinc-500">B %</label><input type="number" id="g-b" step="0.1" min="0" value="0" class="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num" /></div>
+            <div><label class="text-[10px] text-zinc-500">Cl %</label><input type="number" id="g-cl" step="0.1" min="0" value="0" class="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num" /></div>
+          </div>
+        </div>
+      </div>
+
+      <button onclick="saveGudangItem()" class="w-full py-2.5 rounded-xl font-bold text-sm bg-[#15803D] hover:bg-emerald-800 text-white">Simpan ke Gudang</button>
+    </div>
+  </div>
+
+  <!-- 3. RESTOCK MODAL -->
+  <div id="modal-restock" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-[#18181B] w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-extrabold text-base">Restock Barang</h3>
+        <button onclick="closeModal('modal-restock')" class="text-zinc-400 hover:text-zinc-600 text-lg font-bold">✕</button>
+      </div>
+      <input type="hidden" id="rs-id" />
+      <p id="rs-nama" class="text-sm font-bold text-[#15803D] dark:text-emerald-400"></p>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-zinc-500 mb-1">Jumlah Tambahan (<span id="rs-satuan">kg</span>)</label>
+          <input type="number" id="rs-qty" min="0.01" step="0.1" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-zinc-500 mb-1">Harga Total Pembelian (Rp, Opsional)</label>
+          <input type="number" id="rs-biaya" min="0" step="1000" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm num" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-zinc-500 mb-1">Catatan (Opsional)</label>
+          <input type="text" id="rs-catatan" placeholder="Toko tani..." class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-sm" />
+        </div>
+      </div>
+      <button onclick="confirmRestock()" class="w-full py-2.5 rounded-xl font-bold text-sm bg-[#15803D] hover:bg-emerald-800 text-white">Tambah Stok</button>
+    </div>
+  </div>
+
+  <!-- 4. CUSTOM CONFIRM DIALOG (No native alert/confirm) -->
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#18181B] w-full max-w-sm rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-4">
+      <h3 id="confirm-title" class="font-extrabold text-base">Konfirmasi</h3>
+      <p id="confirm-msg" class="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2">
+        <button onclick="closeModal('modal-confirm')" class="px-4 py-2 rounded-xl text-xs font-semibold border border-zinc-200 dark:border-zinc-700">Batal</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#B91C1C] hover:bg-red-800 text-white">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. TOAST NOTIFICATION -->
+  <div id="toast" class="fixed top-16 right-4 z-50 hidden max-w-xs px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg border transition-all"></div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION ==================== -->
+  <script>
+    // =========================================================================
+    // 1. CONSTANTS, PRESETS & BENCHMARKS
+    // =========================================================================
+    const STORAGE_KEY = 'orka_farm_tracker_v1';
+
+    const DEFAULT_DB = {
+      config: {
+        nama_lahan: 'Kebun Cabai ORKA',
+        lokasi: 'Cilacap Utara (20–40 mdpl)',
+        tgl_tanam: '2026-12-26',
+        populasi: 2000,
+        musim: 'Hujan',
+        gasUrl: ''
+      },
+      gudang: [], // STRICTLY 100% EMPTY INITIALLY
+      restocks: [],
+      pupukLogs: [],
+      sprayLogs: [],
+      phLogs: [],
+      cuacaLogs: [],
+      meta: {
+        syncState: 'local_only', // local_only | synced | pending | syncing | error
+        lastSyncTime: null,
+        theme: 'light'
+      }
+    };
+
+    // 28 Product Presets for Quick Auto-Fill in Gudang Modal
+    const PRODUCT_PRESETS = [
+      { nama: 'Fertiphos', kategori: 'Bawah', satuan: 'kg', tag: 'netral', irac: '', n: 0, p: 20, k: 0, ca: 20, mg: 3, s: 1, b: 0.2, cl: 0 },
+      { nama: 'Phonska Plus 15-15-15', kategori: 'Bawah', satuan: 'kg', tag: 'netral', irac: '', n: 15, p: 15, k: 15, ca: 0, mg: 0, s: 9, b: 0, cl: 0 },
+      { nama: 'NPK 16-16-16', kategori: 'Bawah', satuan: 'kg', tag: 'netral', irac: '', n: 16, p: 16, k: 16, ca: 5, mg: 0.5, s: 0, b: 0, cl: 0 },
+      { nama: 'NPK Grower 15-9-20', kategori: 'Bawah', satuan: 'kg', tag: 'netral', irac: '', n: 15, p: 9, k: 20, ca: 0, mg: 1.5, s: 3.8, b: 0.02, cl: 0 },
+      { nama: 'ZA (Amonium Sulfat)', kategori: 'Bawah', satuan: 'kg', tag: 'sulfat_za_zk_mgs', irac: '', n: 21, p: 0, k: 0, ca: 0, mg: 0, s: 24, b: 0, cl: 0 },
+      { nama: 'Urea 46%', kategori: 'Bawah', satuan: 'kg', tag: 'netral', irac: '', n: 46, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'KCl (MOP 60%)', kategori: 'Bawah', satuan: 'kg', tag: 'netral', irac: '', n: 0, p: 0, k: 60, ca: 0, mg: 0, s: 0, b: 0, cl: 45 },
+      { nama: 'MAP 12-61-0', kategori: 'Keduanya', satuan: 'kg', tag: 'fosfat_map_mkp', irac: '', n: 12, p: 61, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'MKP 0-52-34', kategori: 'Keduanya', satuan: 'kg', tag: 'fosfat_map_mkp', irac: '', n: 0, p: 52, k: 34, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'KNO3 Putih (13-0-45)', kategori: 'Keduanya', satuan: 'kg', tag: 'netral', irac: '', n: 13, p: 0, k: 45, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Karate Plus Boroni / CNG', kategori: 'Keduanya', satuan: 'kg', tag: 'kalsium_nitrat', irac: '', n: 15.5, p: 0, k: 0, ca: 26, mg: 0, s: 0, b: 0.3, cl: 0 },
+      { nama: 'Kamazibor DGW', kategori: 'Bawah', satuan: 'kg', tag: 'netral', irac: '', n: 0, p: 0, k: 0, ca: 20, mg: 10, s: 0, b: 1, cl: 0 },
+      { nama: 'Manohara CaCO3', kategori: 'Keduanya', satuan: 'kg', tag: 'kalsium_basa_manohara', irac: '', n: 0, p: 0, k: 0, ca: 55, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Asam Humat', kategori: 'Bawah', satuan: 'kg', tag: 'netral', irac: '', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Trichoderma / FloraOne', kategori: 'Keduanya', satuan: 'L', tag: 'hayati_mikroba', irac: 'Hayati', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Asam Amino', kategori: 'Keduanya', satuan: 'L', tag: 'asam_amino', irac: 'Biostimulan', n: 5, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Mankozeb 80WP', kategori: 'Spray', satuan: 'kg', tag: 'mankozeb', irac: 'FRAC M03', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Asam Fosfit 400SL', kategori: 'Spray', satuan: 'L', tag: 'asam_fosfit', irac: 'FRAC P07', n: 0, p: 28, k: 18, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Dife+Azox 175EC', kategori: 'Spray', satuan: 'L', tag: 'azox_175ec', irac: 'FRAC 3+11', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Abamectin 18EC', kategori: 'Spray', satuan: 'L', tag: 'abamectin_irac6', irac: 'IRAC 6', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Emamectin+Lufenuron 150EC', kategori: 'Spray', satuan: 'L', tag: 'emamectin_irac6', irac: 'IRAC 6+15', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Imidacloprid 100SC', kategori: 'Spray', satuan: 'L', tag: 'netral', irac: 'IRAC 4A', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Diafenthiuron 500SC', kategori: 'Spray', satuan: 'L', tag: 'netral', irac: 'IRAC 12A', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Klorfenapir', kategori: 'Spray', satuan: 'L', tag: 'netral', irac: 'IRAC 13', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Trisiloksan (Perekat)', kategori: 'Spray', satuan: 'L', tag: 'trisiloksan', irac: 'Adjuvan', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Chloroisobromine', kategori: 'Spray', satuan: 'kg', tag: 'chloroisobromine', irac: 'Bakterisida', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'ZPT DA-6', kategori: 'Spray', satuan: 'kg', tag: 'da6_zpt', irac: 'ZPT', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 },
+      { nama: 'Hormon GA3', kategori: 'Spray', satuan: 'kg', tag: 'ga3_hormon', irac: 'ZPT', n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 }
+    ];
+
+    // Nutrient Benchmarks (kg/ha) for Full 112 HST
+    // Phase ratios: 0-25 HST (20%), 26-50 HST (50%), 51-75 HST (80%), 76-112+ HST (100%)
+    const BENCHMARKS_FULL = {
+      udin:    { n: 185, p: 135, k: 240, ca: 160, mg: 45, s: 40, cl: 35 },
+      balitsa: { n: 200, p: 150, k: 220, ca: 140, mg: 40, s: 35, cl: 40 }
+    };
+
+    // Google Apps Script Backend Code
+    const CODE_GS_TEMPLATE = `// ============================================================
+// ORKA FARM TRACKER - GOOGLE APPS SCRIPT BACKEND (Code.gs)
+// ============================================================
+// 1. Buat Google Sheet baru
+// 2. Ekstensi -> Apps Script -> Paste kode ini -> Simpan
+// 3. Deploy -> New Deployment -> Web App
+//    - Execute as: Me
+//    - Who has access: Anyone
+// 4. Salin Web App URL dan tempel di tab "Audit & Sync" ORKA Tracker
+// ============================================================
+
+const TABS = {
+  Config: ['nama_lahan','lokasi','tgl_tanam','populasi','musim'],
+  Master_Gudang: ['id','nama','kategori','satuan','stok','harga','tag','irac','n','p','k','ca','mg','s','b','cl'],
+  Log_Restock: ['id','tanggal','barang_id','nama','qty','satuan','biaya','catatan'],
+  Log_Pupuk_Bawah: ['id','tanggal','jam','hst','metode','volume_air','items_json','total_n_g','total_p_g','total_k_g','total_ca_g','total_mg_g','total_s_g','total_b_g','total_cl_g','catatan'],
+  Log_Spray: ['id','tanggal','jam','hst','volume_tangki','items_json','warnings_json','catatan'],
+  Log_pH: ['id','tanggal','jam','rata_rata','titik_json','saran'],
+  Log_Cuaca: ['id','tanggal','jam_mulai','jam_selesai','durasi_menit','intensitas','catatan']
+};
+
+function getOrCreateSheet(ss, name, headers) {
+  let sh = ss.getSheetByName(name);
+  if (!sh) sh = ss.insertSheet(name);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+  }
+  return sh;
+}
+
+function writeTable(ss, name, headers, rows) {
+  const sh = getOrCreateSheet(ss, name, headers);
+  sh.clearContents();
+  sh.getRange(1, 1, 1, headers.length).setValues([headers]);
+  if (rows && rows.length > 0) {
+    sh.getRange(2, 1, rows.length, headers.length).setValues(rows);
+  }
+}
+
+function readTable(ss, name, headers) {
+  const sh = ss.getSheetByName(name);
+  if (!sh || sh.getLastRow() <= 1) return [];
+  const data = sh.getRange(2, 1, sh.getLastRow() - 1, headers.length).getValues();
+  return data.map(r => {
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = r[i]);
+    return obj;
+  });
+}
+
+function doGet(e) {
+  const action = (e && e.parameter && e.parameter.action) ? e.parameter.action : 'ping';
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (action === 'ping') {
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, message: 'ORKA Sheet Connected', timestamp: new Date().toISOString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+
+  if (action === 'pull') {
+    const cfgRows = readTable(ss, 'Config', TABS.Config);
+    const config = cfgRows[0] || {};
+    const gudang = readTable(ss, 'Master_Gudang', TABS.Master_Gudang).map(g => ({
+      ...g, stok: Number(g.stok)||0, harga: Number(g.harga)||0,
+      n: Number(g.n)||0, p: Number(g.p)||0, k: Number(g.k)||0, ca: Number(g.ca)||0,
+      mg: Number(g.mg)||0, s: Number(g.s)||0, b: Number(g.b)||0, cl: Number(g.cl)||0
+    }));
+    const restocks = readTable(ss, 'Log_Restock', TABS.Log_Restock);
+    const pupukLogs = readTable(ss, 'Log_Pupuk_Bawah', TABS.Log_Pupuk_Bawah).map(l => ({
+      ...l, items: JSON.parse(l.items_json || '[]')
+    }));
+    const sprayLogs = readTable(ss, 'Log_Spray', TABS.Log_Spray).map(l => ({
+      ...l, items: JSON.parse(l.items_json || '[]'), warnings: JSON.parse(l.warnings_json || '[]')
+    }));
+    const phLogs = readTable(ss, 'Log_pH', TABS.Log_pH).map(l => ({
+      ...l, rata_rata: Number(l.rata_rata)||0, titik: JSON.parse(l.titik_json || '[]')
+    }));
+    const cuacaLogs = readTable(ss, 'Log_Cuaca', TABS.Log_Cuaca).map(l => ({
+      ...l, durasi_menit: Number(l.durasi_menit)||0
+    }));
+
+    return ContentService.createTextOutput(JSON.stringify({
+      ok: true,
+      payload: { config, gudang, restocks, pupukLogs, sprayLogs, phLogs, cuacaLogs },
+      timestamp: new Date().toISOString()
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({ ok: false, error: 'Unknown action' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents);
+    if (body.action !== 'syncAll' || !body.payload) {
+      throw new Error('Invalid payload');
+    }
+    const db = body.payload;
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // 1. Config
+    const c = db.config || {};
+    writeTable(ss, 'Config', TABS.Config, [[c.nama_lahan||'', c.lokasi||'', c.tgl_tanam||'', Number(c.populasi)||2000, c.musim||'Hujan']]);
+
+    // 2. Master_Gudang
+    const gRows = (db.gudang || []).map(g => [
+      g.id, g.nama, g.kategori, g.satuan, g.stok, g.harga||0, g.tag||'netral', g.irac||'',
+      g.n||0, g.p||0, g.k||0, g.ca||0, g.mg||0, g.s||0, g.b||0, g.cl||0
+    ]);
+    writeTable(ss, 'Master_Gudang', TABS.Master_Gudang, gRows);
+
+    // 3. Log_Restock
+    const rRows = (db.restocks || []).map(r => [
+      r.id, r.tanggal, r.barang_id, r.nama, r.qty, r.satuan, r.biaya||0, r.catatan||''
+    ]);
+    writeTable(ss, 'Log_Restock', TABS.Log_Restock, rRows);
+
+    // 4. Log_Pupuk_Bawah
+    const pRows = (db.pupukLogs || []).map(p => [
+      p.id, p.tanggal, p.jam, p.hst, p.metode, p.volume_air||0, JSON.stringify(p.items||[]),
+      p.nutrients?.n||0, p.nutrients?.p||0, p.nutrients?.k||0, p.nutrients?.ca||0,
+      p.nutrients?.mg||0, p.nutrients?.s||0, p.nutrients?.b||0, p.nutrients?.cl||0, p.catatan||''
+    ]);
+    writeTable(ss, 'Log_Pupuk_Bawah', TABS.Log_Pupuk_Bawah, pRows);
+
+    // 5. Log_Spray
+    const sRows = (db.sprayLogs || []).map(s => [
+      s.id, s.tanggal, s.jam, s.hst, s.volume_tangki||0, JSON.stringify(s.items||[]), JSON.stringify(s.warnings||[]), s.catatan||''
+    ]);
+    writeTable(ss, 'Log_Spray', TABS.Log_Spray, sRows);
+
+    // 6. Log_pH
+    const phRows = (db.phLogs || []).map(p => [
+      p.id, p.tanggal, p.jam, p.rata_rata, JSON.stringify(p.titik||[]), p.saran||''
+    ]);
+    writeTable(ss, 'Log_pH', TABS.Log_pH, phRows);
+
+    // 7. Log_Cuaca
+    const wRows = (db.cuacaLogs || []).map(w => [
+      w.id, w.tanggal, w.jam_mulai, w.jam_selesai, w.durasi_menit||0, w.intensitas||'', w.catatan||''
+    ]);
+    writeTable(ss, 'Log_Cuaca', TABS.Log_Cuaca, wRows);
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, timestamp: new Date().toISOString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+
+    // =========================================================================
+    // 2. STATE & STORAGE ENGINE
+    // =========================================================================
+    let db = loadDB();
+    let activeTab = 'beranda';
+    let catatMode = 'pupuk';
+    let gudangFilter = 'Semua';
+    let pupukFilter = 'Semua';
+    let auditMode = 'hst';
+    let phChartInstance = null;
+    let auditChartInstance = null;
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_DB);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_DB),
+          ...parsed,
+          config: { ...DEFAULT_DB.config, ...(parsed.config || {}) },
+          meta: { ...DEFAULT_DB.meta, ...(parsed.meta || {}) }
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_DB);
+      }
+    }
+
+    function saveDB(triggerSync = true) {
+      if (triggerSync) {
+        if (db.config.gasUrl) {
+          db.meta.syncState = navigator.onLine ? 'pending' : 'pending';
+        } else {
+          db.meta.syncState = 'local_only';
+        }
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      updateSyncUI();
+      if (triggerSync && db.config.gasUrl && navigator.onLine) {
+        autoSyncToSheet();
+      }
+    }
+
+    // =========================================================================
+    // 3. UTILITIES (DATE, HST, FORMAT, TOAST, MODAL)
+    // =========================================================================
+    function todayISO() {
+      const d = new Date();
+      const off = d.getTimezoneOffset();
+      const local = new Date(d.getTime() - off * 60000);
+      return local.toISOString().slice(0, 10);
+    }
+
+    function nowTimeHM() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    function calcHSTNumber(targetDateStr) {
+      const t1 = new Date((db.config.tgl_tanam || '2026-12-26') + 'T00:00:00');
+      const t2 = new Date((targetDateStr || todayISO()) + 'T00:00:00');
+      return Math.floor((t2 - t1) / 86400000);
+    }
+
+    function formatHST(hstNum) {
+      return hstNum < 0 ? `H${hstNum}` : `${hstNum} HST`;
+    }
+
+    function getPhaseLabel(hstNum) {
+      if (hstNum < 0) return 'Pra-Tanam / Persiapan';
+      if (hstNum <= 25) return 'Vegetatif Awal (0–25 HST)';
+      if (hstNum <= 50) return 'Vegetatif Akhir / Bunga (26–50)';
+      if (hstNum <= 75) return 'Generatif / Pembuahan (51–75)';
+      return 'Panen & Produksi (76+ HST)';
+    }
+
+    function fmtNum(n, dec = 2) {
+      return Number(n || 0).toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = 'fixed top-16 right-4 z-50 max-w-xs px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg border transition-all ';
+      if (type === 'error') {
+        el.className += 'bg-red-50 dark:bg-red-950 text-[#B91C1C] dark:text-red-300 border-red-200 dark:border-red-800';
+      } else if (type === 'warn') {
+        el.className += 'bg-amber-50 dark:bg-amber-950 text-[#B45309] dark:text-amber-300 border-amber-200 dark:border-amber-800';
+      } else {
+        el.className += 'bg-emerald-50 dark:bg-emerald-950 text-[#15803D] dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
+      }
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function askConfirm(title, msg, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      const btn = document.getElementById('confirm-ok-btn');
+      btn.onclick = () => {
+        closeModal('modal-confirm');
+        onConfirm();
+      };
+      openModal('modal-confirm');
+    }
+
+    // =========================================================================
+    // 4. THEME & NAVIGATION
+    // =========================================================================
+    function applyTheme() {
+      const html = document.documentElement;
+      if (db.meta.theme === 'dark') {
+        html.classList.add('dark');
+      } else {
+        html.classList.remove('dark');
+      }
+    }
+
+    function toggleTheme() {
+      db.meta.theme = db.meta.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveDB(false);
+      if (activeTab === 'ph_hujan') renderPhChart();
+      if (activeTab === 'audit_sync') renderAudit();
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+
+      // Desktop tabs styling
+      document.querySelectorAll('.desk-tab').forEach(btn => {
+        const isAct = btn.dataset.tab === tab;
+        btn.className = 'desk-tab px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ' + (
+          isAct
+            ? 'bg-white dark:bg-zinc-800 text-[#15803D] dark:text-emerald-400 shadow-xs border border-zinc-200 dark:border-zinc-700'
+            : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+        );
+      });
+
+      // Mobile tabs styling
+      document.querySelectorAll('.mob-tab').forEach(btn => {
+        const isAct = btn.dataset.tab === tab;
+        btn.className = 'mob-tab flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold ' + (
+          isAct ? 'text-[#15803D] dark:text-emerald-400' : 'text-zinc-500 dark:text-zinc-400'
+        );
+      });
+
+      if (tab === 'beranda') renderBeranda();
+      if (tab === 'gudang') renderGudang();
+      if (tab === 'catat') renderCatatInit();
+      if (tab === 'ph_hujan') renderPhAndHujan();
+      if (tab === 'audit_sync') renderAuditAndSync();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchCatatMode(mode) {
+      catatMode = mode;
+      const pBtn = document.getElementById('subbtn-pupuk');
+      const sBtn = document.getElementById('subbtn-spray');
+      const pPanel = document.getElementById('catat-pupuk-panel');
+      const sPanel = document.getElementById('catat-spray-panel');
+      if (mode === 'pupuk') {
+        pBtn.className = 'py-2 rounded-xl text-sm font-bold transition-all bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm';
+        sBtn.className = 'py-2 rounded-xl text-sm font-bold transition-all text-zinc-600 dark:text-zinc-400';
+        pPanel.classList.remove('hidden');
+        sPanel.classList.add('hidden');
+      } else {
+        sBtn.className = 'py-2 rounded-xl text-sm font-bold transition-all bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm';
+        pBtn.className = 'py-2 rounded-xl text-sm font-bold transition-all text-zinc-600 dark:text-zinc-400';
+        sPanel.classList.remove('hidden');
+        pPanel.classList.add('hidden');
+        evaluateSprayWarnings();
+      }
+    }
+
+    // =========================================================================
+    // 5. CONFIG MANAGEMENT
+    // =========================================================================
+    function renderHeader() {
+      const hst = calcHSTNumber(todayISO());
+      document.getElementById('hdr-hst').textContent = formatHST(hst);
+      document.getElementById('hdr-pop').textContent = Number(db.config.populasi || 0).toLocaleString('id-ID') + ' phn';
+    }
+
+    function openConfigModal() {
+      document.getElementById('cfg-nama').value = db.config.nama_lahan;
+      document.getElementById('cfg-lokasi').value = db.config.lokasi;
+      document.getElementById('cfg-tgl').value = db.config.tgl_tanam;
+      document.getElementById('cfg-pop').value = db.config.populasi;
+      document.getElementById('cfg-musim').value = db.config.musim;
+      openModal('modal-config');
+    }
+
+    function saveConfig() {
+      const nama = document.getElementById('cfg-nama').value.trim() || 'Kebun Cabai ORKA';
+      const lokasi = document.getElementById('cfg-lokasi').value.trim();
+      const tgl = document.getElementById('cfg-tgl').value || '2026-12-26';
+      const pop = Math.max(1, parseInt(document.getElementById('cfg-pop').value, 10) || 2000);
+      const musim = document.getElementById('cfg-musim').value;
+
+      db.config = { ...db.config, nama_lahan: nama, lokasi, tgl_tanam: tgl, populasi: pop, musim };
+      saveDB(true);
+      closeModal('modal-config');
+      renderHeader();
+      if (activeTab === 'beranda') renderBeranda();
+      if (activeTab === 'audit_sync') renderAudit();
+      showToast('Konfigurasi lahan diperbarui.');
+    }
+
+    // =========================================================================
+    // 6. BERANDA (DASHBOARD)
+    // =========================================================================
+    function computeTotalNutrientsGrams() {
+      const tot = { n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 };
+      const addLog = (logs) => {
+        logs.forEach(l => {
+          if (l.nutrients) {
+            Object.keys(tot).forEach(k => tot[k] += Number(l.nutrients[k] || 0));
+          }
+        });
+      };
+      addLog(db.pupukLogs);
+      addLog(db.sprayLogs);
+      return tot;
+    }
+
+    function renderBeranda() {
+      renderHeader();
+      const hst = calcHSTNumber(todayISO());
+      document.getElementById('dash-nama-lahan').textContent = db.config.nama_lahan;
+      document.getElementById('dash-musim').textContent = `Musim ${db.config.musim}`;
+      document.getElementById('dash-lokasi').textContent = `${db.config.lokasi} · Tanam ${db.config.tgl_tanam}`;
+      document.getElementById('kpi-hst').textContent = formatHST(hst);
+      document.getElementById('kpi-fase').textContent = getPhaseLabel(hst);
+
+      // pH KPI
+      if (db.phLogs.length > 0) {
+        const lastPh = [...db.phLogs].sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0];
+        const days = Math.floor((new Date(todayISO()) - new Date(lastPh.tanggal)) / 86400000);
+        document.getElementById('kpi-ph').textContent = fmtNum(lastPh.rata_rata, 2);
+        document.getElementById('kpi-ph-status').textContent = days > 7 ? `⚠ ${days} hari lalu (ukur ulang)` : `✓ ${days} hari lalu`;
+      } else {
+        document.getElementById('kpi-ph').textContent = '—';
+        document.getElementById('kpi-ph-status').textContent = 'Belum pernah diukur';
+      }
+
+      // Cuaca KPI
+      const todayRain = db.cuacaLogs.filter(c => c.tanggal === todayISO());
+      if (todayRain.length > 0) {
+        document.getElementById('kpi-cuaca').textContent = 'Hujan';
+        document.getElementById('kpi-cuaca').className = 'text-xl font-bold mt-1 text-[#1D4ED8] dark:text-blue-400';
+        const mins = todayRain.reduce((s, r) => s + Number(r.durasi_menit || 0), 0);
+        document.getElementById('kpi-cuaca-sub').textContent = `${todayRain.length}x hujan (${mins} mnt)`;
+      } else {
+        document.getElementById('kpi-cuaca').textContent = 'Terang';
+        document.getElementById('kpi-cuaca').className = 'text-xl font-bold mt-1 text-zinc-800 dark:text-zinc-100';
+        document.getElementById('kpi-cuaca-sub').textContent = 'Default (belum ada hujan)';
+      }
+
+      // Gudang KPI
+      const lowCount = db.gudang.filter(g => Number(g.stok) <= 0.2).length;
+      document.getElementById('kpi-gudang').textContent = db.gudang.length;
+      document.getElementById('kpi-gudang-sub').textContent = db.gudang.length === 0
+        ? 'Gudang masih kosong'
+        : (lowCount > 0 ? `⚠ ${lowCount} item stok tipis (≤0.2)` : 'Semua stok aman');
+
+      // Nutrient Strip (g/pohon)
+      const tot = computeTotalNutrientsGrams();
+      const pop = Math.max(1, Number(db.config.populasi || 2000));
+      document.getElementById('dash-n').textContent = fmtNum(tot.n / pop, 2);
+      document.getElementById('dash-p').textContent = fmtNum(tot.p / pop, 2);
+      document.getElementById('dash-k').textContent = fmtNum(tot.k / pop, 2);
+      document.getElementById('dash-ca').textContent = fmtNum(tot.ca / pop, 2);
+
+      // Recent Feed
+      const combined = [
+        ...db.pupukLogs.map(x => ({ ...x, _type: 'Pupuk Bawah' })),
+        ...db.sprayLogs.map(x => ({ ...x, _type: 'Spray' })),
+        ...db.phLogs.map(x => ({ ...x, _type: 'Ukur pH' })),
+        ...db.cuacaLogs.map(x => ({ ...x, _type: 'Hujan' }))
+      ].sort((a, b) => (b.tanggal + (b.jam || b.jam_mulai || '')).localeCompare(a.tanggal + (a.jam || a.jam_mulai || ''))).slice(0, 8);
+
+      document.getElementById('dash-tx-count').textContent = `${combined.length} terbaru`;
+      const listEl = document.getElementById('dash-recent-list');
+      if (combined.length === 0) {
+        listEl.innerHTML = `<div class="py-8 text-center text-xs text-zinc-500">Belum ada aktivitas tercatat. Mulai dengan menambahkan barang di <b>Gudang</b> lalu catat transaksi.</div>`;
+      } else {
+        listEl.innerHTML = combined.map(item => {
+          let title = item._type;
+          let detail = '';
+          let badgeColor = 'bg-emerald-50 text-[#15803D] dark:bg-emerald-950/60 dark:text-emerald-400';
+          if (item._type === 'Pupuk Bawah') {
+            detail = `${item.metode} · ${(item.items || []).map(i => `${i.nama} (${i.qty_input}${i.unit_input})`).join(', ')}`;
+          } else if (item._type === 'Spray') {
+            badgeColor = 'bg-amber-50 text-[#B45309] dark:bg-amber-950/60 dark:text-amber-400';
+            detail = `${item.volume_tangki}L · ${(item.items || []).map(i => `${i.nama} (${i.qty_input}${i.unit_input})`).join(', ')}`;
+          } else if (item._type === 'Ukur pH') {
+            badgeColor = 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300';
+            detail = `Rata-rata pH ${fmtNum(item.rata_rata, 2)} (${(item.titik || []).length} titik)`;
+          } else {
+            badgeColor = 'bg-blue-50 text-[#1D4ED8] dark:bg-blue-950/60 dark:text-blue-400';
+            detail = `${item.intensitas} · ${item.jam_mulai}–${item.jam_selesai} (${item.durasi_menit} mnt)`;
+          }
+          return `
+            <div class="py-3 flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md ${badgeColor}">${title}</span>
+                  <span class="num text-[11px] text-zinc-500">${item.tanggal} ${item.jam || item.jam_mulai || ''}</span>
+                </div>
+                <p class="text-xs text-zinc-700 dark:text-zinc-300 mt-1 truncate">${detail}</p>
+              </div>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // 7. MASTER GUDANG STOK AKTUAL
+    // =========================================================================
+    function initPresetDropdown() {
+      const sel = document.getElementById('gudang-preset-select');
+      sel.innerHTML = '<option value="">-- Pilih Preset Produk untuk Auto-Fill --</option>' +
+        PRODUCT_PRESETS.map((p, idx) => `<option value="${idx}">${p.nama} (${p.kategori} · ${p.satuan})</option>`).join('');
+    }
+
+    function applyGudangPreset(idxStr) {
+      if (idxStr === '') return;
+      const p = PRODUCT_PRESETS[Number(idxStr)];
+      if (!p) return;
+      document.getElementById('g-nama').value = p.nama;
+      document.getElementById('g-kategori').value = p.kategori;
+      document.getElementById('g-satuan').value = p.satuan;
+      document.getElementById('g-tag').value = p.tag;
+      document.getElementById('g-irac').value = p.irac;
+      document.getElementById('g-n').value = p.n;
+      document.getElementById('g-p').value = p.p;
+      document.getElementById('g-k').value = p.k;
+      document.getElementById('g-ca').value = p.ca;
+      document.getElementById('g-mg').value = p.mg;
+      document.getElementById('g-s').value = p.s;
+      document.getElementById('g-b').value = p.b;
+      document.getElementById('g-cl').value = p.cl;
+    }
+
+    function setGudangFilter(f) {
+      gudangFilter = f;
+      renderGudang();
+    }
+
+    function renderGudang() {
+      document.querySelectorAll('.g-filter-btn').forEach(b => {
+        const act = b.dataset.gfilter === gudangFilter;
+        b.className = 'g-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ' + (
+          act
+            ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900 dark:border-white'
+            : 'bg-white dark:bg-[#18181B] text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-800'
+        );
+      });
+
+      const listEl = document.getElementById('gudang-list');
+      const items = db.gudang.filter(g => gudangFilter === 'Semua' || g.kategori === gudangFilter);
+
+      if (db.gudang.length === 0) {
+        listEl.innerHTML = `
+          <div class="md:col-span-2 bg-white dark:bg-[#18181B] border border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl p-8 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-400 flex items-center justify-center mx-auto text-xl font-bold">📦</div>
+            <div>
+              <h3 class="font-bold text-sm">Gudang Masih Kosong</h3>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-md mx-auto">Tambahkan pupuk dan pestisida riil yang ada di gudang kebunmu agar transaksi Pupuk Bawah &amp; Spray bisa langsung memotong stok aktual.</p>
+            </div>
+            <button onclick="openGudangModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-[#15803D] hover:bg-emerald-800 text-white">+ Tambah Barang Pertama</button>
+          </div>`;
+        return;
+      }
+
+      if (items.length === 0) {
+        listEl.innerHTML = `<div class="md:col-span-2 py-8 text-center text-xs text-zinc-500">Tidak ada barang di kategori "${gudangFilter}".</div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map(g => {
+        const isLow = Number(g.stok) <= 0.2;
+        const hasNpk = (g.n || g.p || g.k || g.ca || g.mg);
+        const npkText = hasNpk ? `N:${g.n}% P:${g.p}% K:${g.k}% Ca:${g.ca}%` : '';
+        return `
+          <div class="bg-white dark:bg-[#18181B] border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">${g.kategori}</span>
+                  ${g.irac ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-[#1D4ED8] dark:text-blue-400">${g.irac}</span>` : ''}
+                  ${g.tag && g.tag !== 'netral' ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-[#B45309] dark:text-amber-400">${g.tag}</span>` : ''}
+                </div>
+                <h4 class="font-bold text-sm mt-1.5 truncate">${g.nama}</h4>
+                ${npkText ? `<p class="num text-[11px] text-zinc-500 mt-0.5">${npkText}</p>` : ''}
+              </div>
+              <div class="text-right shrink-0">
+                <p class="num text-xl font-extrabold ${isLow ? 'text-[#B91C1C] dark:text-red-400' : 'text-zinc-900 dark:text-white'}">${fmtNum(g.stok, 2)}</p>
+                <p class="text-[11px] font-semibold text-zinc-500">${g.satuan}</p>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-zinc-100 dark:border-zinc-800 gap-2">
+              <span class="num text-[11px] text-zinc-400">${g.harga ? 'Rp ' + Number(g.harga).toLocaleString('id-ID') + '/' + g.satuan : 'Harga belum diisi'}</span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="openRestockModal('${g.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-400 hover:bg-emerald-100">+ Restock</button>
+                <button onclick="openGudangModal('${g.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-50 dark:hover:bg-zinc-800">Edit</button>
+                <button onclick="deleteGudangItem('${g.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#B91C1C] dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40">Hapus</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function openGudangModal(editId = null) {
+      document.getElementById('gudang-preset-select').value = '';
+      if (editId) {
+        const g = db.gudang.find(x => x.id === editId);
+        if (!g) return;
+        document.getElementById('modal-gudang-title').textContent = 'Edit Barang Gudang';
+        document.getElementById('g-id').value = g.id;
+        document.getElementById('g-nama').value = g.nama;
+        document.getElementById('g-kategori').value = g.kategori;
+        document.getElementById('g-satuan').value = g.satuan;
+        document.getElementById('g-stok').value = g.stok;
+        document.getElementById('g-harga').value = g.harga || '';
+        document.getElementById('g-irac').value = g.irac || '';
+        document.getElementById('g-tag').value = g.tag || 'netral';
+        ['n','p','k','ca','mg','s','b','cl'].forEach(k => document.getElementById(`g-${k}`).value = g[k] || 0);
+      } else {
+        document.getElementById('modal-gudang-title').textContent = 'Tambah Barang Gudang';
+        document.getElementById('g-id').value = '';
+        document.getElementById('g-nama').value = '';
+        document.getElementById('g-kategori').value = 'Bawah';
+        document.getElementById('g-satuan').value = 'kg';
+        document.getElementById('g-stok').value = '0';
+        document.getElementById('g-harga').value = '';
+        document.getElementById('g-irac').value = '';
+        document.getElementById('g-tag').value = 'netral';
+        ['n','p','k','ca','mg','s','b','cl'].forEach(k => document.getElementById(`g-${k}`).value = 0);
+      }
+      openModal('modal-gudang');
+    }
+
+    function saveGudangItem() {
+      const nama = document.getElementById('g-nama').value.trim();
+      if (!nama) return showToast('Nama barang wajib diisi.', 'error');
+      const id = document.getElementById('g-id').value || uid();
+      const item = {
+        id,
+        nama,
+        kategori: document.getElementById('g-kategori').value,
+        satuan: document.getElementById('g-satuan').value,
+        stok: Math.max(0, parseFloat(document.getElementById('g-stok').value) || 0),
+        harga: Math.max(0, parseFloat(document.getElementById('g-harga').value) || 0),
+        irac: document.getElementById('g-irac').value.trim(),
+        tag: document.getElementById('g-tag').value,
+        n: parseFloat(document.getElementById('g-n').value) || 0,
+        p: parseFloat(document.getElementById('g-p').value) || 0,
+        k: parseFloat(document.getElementById('g-k').value) || 0,
+        ca: parseFloat(document.getElementById('g-ca').value) || 0,
+        mg: parseFloat(document.getElementById('g-mg').value) || 0,
+        s: parseFloat(document.getElementById('g-s').value) || 0,
+        b: parseFloat(document.getElementById('g-b').value) || 0,
+        cl: parseFloat(document.getElementById('g-cl').value) || 0
+      };
+      const idx = db.gudang.findIndex(x => x.id === id);
+      if (idx >= 0) db.gudang[idx] = item;
+      else db.gudang.push(item);
+
+      saveDB(true);
+      closeModal('modal-gudang');
+      renderGudang();
+      showToast(`"${nama}" disimpan ke gudang.`);
+    }
+
+    function openRestockModal(id) {
+      const g = db.gudang.find(x => x.id === id);
+      if (!g) return;
+      document.getElementById('rs-id').value = id;
+      document.getElementById('rs-nama').textContent = `${g.nama} (Stok saat ini: ${fmtNum(g.stok, 2)} ${g.satuan})`;
+      document.getElementById('rs-satuan').textContent = g.satuan;
+      document.getElementById('rs-qty').value = '';
+      document.getElementById('rs-biaya').value = '';
+      document.getElementById('rs-catatan').value = '';
+      openModal('modal-restock');
+    }
+
+    function confirmRestock() {
+      const id = document.getElementById('rs-id').value;
+      const qty = parseFloat(document.getElementById('rs-qty').value);
+      if (!qty || qty <= 0) return showToast('Masukkan jumlah restock valid.', 'error');
+      const g = db.gudang.find(x => x.id === id);
+      if (!g) return;
+      g.stok = Number((Number(g.stok) + qty).toFixed(4));
+      db.restocks.push({
+        id: uid(),
+        tanggal: todayISO(),
+        barang_id: g.id,
+        nama: g.nama,
+        qty,
+        satuan: g.satuan,
+        biaya: parseFloat(document.getElementById('rs-biaya').value) || 0,
+        catatan: document.getElementById('rs-catatan').value.trim()
+      });
+      saveDB(true);
+      closeModal('modal-restock');
+      renderGudang();
+      showToast(`Stok ${g.nama} bertambah +${qty} ${g.satuan}.`);
+    }
+
+    function deleteGudangItem(id) {
+      const g = db.gudang.find(x => x.id === id);
+      if (!g) return;
+      askConfirm('Hapus Barang Gudang', `Hapus "${g.nama}" dari Master Gudang? Riwayat log lama tetap tersimpan.`, () => {
+        db.gudang = db.gudang.filter(x => x.id !== id);
+        saveDB(true);
+        renderGudang();
+        showToast('Barang dihapus dari gudang.');
+      });
+    }
+
+    // =========================================================================
+    // 8. CATAT TRANSAKSI PUPUK BAWAH & SPRAY
+    // =========================================================================
+    function renderCatatInit() {
+      if (!document.getElementById('pupuk-tgl').value) document.getElementById('pupuk-tgl').value = todayISO();
+      if (!document.getElementById('pupuk-jam').value) document.getElementById('pupuk-jam').value = nowTimeHM();
+      if (!document.getElementById('spray-tgl').value) document.getElementById('spray-tgl').value = todayISO();
+      if (!document.getElementById('spray-jam').value) document.getElementById('spray-jam').value = nowTimeHM();
+
+      document.getElementById('pupuk-vol').value = Math.round((db.config.populasi || 2000) * 0.2);
+      updatePupukFormMeta();
+
+      const pCont = document.getElementById('pupuk-items-container');
+      if (pCont.children.length === 0) addPupukRow();
+      else refreshItemDropdowns('pupuk');
+
+      const sCont = document.getElementById('spray-items-container');
+      if (sCont.children.length === 0) addSprayRow();
+      else refreshItemDropdowns('spray');
+
+      renderPupukHistory();
+      renderSprayHistory();
+      evaluateSprayWarnings();
+    }
+
+    function updatePupukFormMeta() {
+      const tgl = document.getElementById('pupuk-tgl').value || todayISO();
+      document.getElementById('pupuk-hst-badge').textContent = formatHST(calcHSTNumber(tgl));
+    }
+
+    function togglePupukVolume() {
+      const m = document.getElementById('pupuk-metode').value;
+      document.getElementById('pupuk-vol-wrap').classList.toggle('hidden', m !== 'Kocor');
+    }
+
+    function buildGudangOptions(mode) {
+      const allowed = mode === 'pupuk' ? ['Bawah', 'Keduanya'] : ['Spray', 'Keduanya'];
+      const list = db.gudang.filter(g => allowed.includes(g.kategori));
+      if (list.length === 0) {
+        return `<option value="">-- Gudang ${mode === 'pupuk' ? 'Pupuk Bawah' : 'Spray'} masih kosong --</option>`;
+      }
+      return `<option value="">-- Pilih Bahan --</option>` +
+        list.map(g => `<option value="${g.id}">${g.nama} (Sisa: ${fmtNum(g.stok, 2)} ${g.satuan})</option>`).join('');
+    }
+
+    function refreshItemDropdowns(mode) {
+      const cont = document.getElementById(`${mode}-items-container`);
+      cont.querySelectorAll('select.item-select').forEach(sel => {
+        const cur = sel.value;
+        sel.innerHTML = buildGudangOptions(mode);
+        sel.value = cur;
+      });
+    }
+
+    function addItemRow(mode) {
+      const cont = document.getElementById(`${mode}-items-container`);
+      const row = document.createElement('div');
+      row.className = 'item-row grid grid-cols-12 gap-2 items-start p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800';
+      row.innerHTML = `
+        <div class="col-span-12 sm:col-span-6">
+          <select onchange="onItemRowChange('${mode}', this)" class="item-select w-full px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-medium">
+            ${buildGudangOptions(mode)}
+          </select>
+          <p class="stock-warn hidden text-[11px] text-[#B91C1C] dark:text-red-400 font-semibold mt-1"></p>
+        </div>
+        <div class="col-span-6 sm:col-span-3">
+          <input type="number" min="0" step="any" placeholder="Jumlah" oninput="onItemRowChange('${mode}', this)" class="item-qty w-full px-2.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs num" />
+        </div>
+        <div class="col-span-4 sm:col-span-2">
+          <select onchange="onItemRowChange('${mode}', this)" class="item-unit w-full px-2 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs font-bold">
+            <option value="g">g</option>
+            <option value="kg">kg</option>
+          </select>
+        </div>
+        <div class="col-span-2 sm:col-span-1 flex justify-end">
+          <button type="button" onclick="this.closest('.item-row').remove(); ${mode === 'pupuk' ? 'checkPupukMixWarnings()' : 'evaluateSprayWarnings()'}" class="p-2 text-zinc-400 hover:text-[#B91C1C] text-xs font-bold">✕</button>
+        </div>`;
+      cont.appendChild(row);
+    }
+
+    function addPupukRow() { addItemRow('pupuk'); }
+    function addSprayRow() { addItemRow('spray'); }
+
+    function onItemRowChange(mode, el) {
+      const row = el.closest('.item-row');
+      const sel = row.querySelector('.item-select');
+      const unitSel = row.querySelector('.item-unit');
+      const qtyInput = row.querySelector('.item-qty');
+      const warnEl = row.querySelector('.stock-warn');
+      const g = db.gudang.find(x => x.id === sel.value);
+
+      if (el.classList.contains('item-select') && g) {
+        if (g.satuan === 'L') {
+          unitSel.innerHTML = `<option value="ml">ml</option><option value="L">L</option>`;
+        } else {
+          unitSel.innerHTML = `<option value="g">g</option><option value="kg">kg</option>`;
+        }
+      }
+
+      if (g) {
+        const qty = parseFloat(qtyInput.value) || 0;
+        const unit = unitSel.value;
+        const baseQty = (unit === 'g' || unit === 'ml') ? qty / 1000 : qty;
+        if (baseQty > Number(g.stok)) {
+          warnEl.textContent = `⚠ Melebihi stok aktual (${fmtNum(g.stok, 2)} ${g.satuan})`;
+          warnEl.classList.remove('hidden');
+        } else {
+          warnEl.classList.add('hidden');
+        }
+      } else {
+        warnEl.classList.add('hidden');
+      }
+
+      if (mode === 'pupuk') checkPupukMixWarnings();
+      else evaluateSprayWarnings();
+    }
+
+    function collectRowItems(mode) {
+      const rows = document.querySelectorAll(`#${mode}-items-container .item-row`);
+      const items = [];
+      rows.forEach(row => {
+        const id = row.querySelector('.item-select').value;
+        const qty = parseFloat(row.querySelector('.item-qty').value);
+        const unit = row.querySelector('.item-unit').value;
+        const g = db.gudang.find(x => x.id === id);
+        if (g && qty > 0) {
+          const baseQty = (unit === 'g' || unit === 'ml') ? qty / 1000 : qty;
+          items.push({
+            barang_id: g.id,
+            nama: g.nama,
+            tag: g.tag || 'netral',
+            qty_input: qty,
+            unit_input: unit,
+            qty_base: Number(baseQty.toFixed(5)),
+            satuan_base: g.satuan
+          });
+        }
+      });
+      return items;
+    }
+
+    function checkPupukMixWarnings() {
+      const box = document.getElementById('pupuk-warning-box');
+      const metode = document.getElementById('pupuk-metode').value;
+      if (metode !== 'Kocor') {
+        box.classList.add('hidden');
+        return;
+      }
+      const items = collectRowItems('pupuk');
+      const tags = items.map(i => i.tag);
+      const hasCa = tags.includes('kalsium_nitrat') || tags.includes('kalsium_basa_manohara');
+      const hasPS = tags.includes('fosfat_map_mkp') || tags.includes('sulfat_za_zk_mgs');
+      if (hasCa && hasPS) {
+        box.innerHTML = `<b>⚠ BAHAYA ENDAPAN TANK KOCOR:</b> Mencampur Kalsium (CNG/Manohara) dengan Fosfat (MAP/MKP) atau Sulfat (ZA/ZK/MgSO4) dalam air kocor memicu endapan gips/kalsium fosfat! Pisahkan wadah atau jadwal kocor.`;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function calcNutrientsFromItems(items) {
+      const nut = { n: 0, p: 0, k: 0, ca: 0, mg: 0, s: 0, b: 0, cl: 0 };
+      items.forEach(it => {
+        const g = db.gudang.find(x => x.id === it.barang_id);
+        if (!g) return;
+        const grams = it.qty_base * 1000; // kg or L -> g/ml approx
+        Object.keys(nut).forEach(k => {
+          nut[k] += grams * (Number(g[k] || 0) / 100);
+        });
+      });
+      Object.keys(nut).forEach(k => nut[k] = Number(nut[k].toFixed(2)));
+      return nut;
+    }
+
+    function savePupukLog() {
+      const items = collectRowItems('pupuk');
+      if (items.length === 0) return showToast('Pilih minimal 1 bahan pupuk & isi jumlahnya.', 'error');
+
+      const tgl = document.getElementById('pupuk-tgl').value || todayISO();
+      const jam = document.getElementById('pupuk-jam').value || nowTimeHM();
+      const metode = document.getElementById('pupuk-metode').value;
+      const vol = metode === 'Kocor' ? (parseFloat(document.getElementById('pupuk-vol').value) || 0) : 0;
+      const catatan = document.getElementById('pupuk-catatan').value.trim();
+
+      // Deduct stock
+      items.forEach(it => {
+        const g = db.gudang.find(x => x.id === it.barang_id);
+        if (g) g.stok = Math.max(0, Number((Number(g.stok) - it.qty_base).toFixed(4)));
+      });
+
+      const log = {
+        id: uid(),
+        tanggal: tgl,
+        jam,
+        hst: calcHSTNumber(tgl),
+        metode,
+        volume_air: vol,
+        items,
+        nutrients: calcNutrientsFromItems(items),
+        catatan
+      };
+      db.pupukLogs.unshift(log);
+      saveDB(true);
+
+      document.getElementById('pupuk-items-container').innerHTML = '';
+      addPupukRow();
+      document.getElementById('pupuk-catatan').value = '';
+      checkPupukMixWarnings();
+      renderPupukHistory();
+      showToast('Transaksi Pupuk Bawah tersimpan & stok terpotong.');
+    }
+
+    function setPupukFilter(f) {
+      pupukFilter = f;
+      renderPupukHistory();
+    }
+
+    function renderPupukHistory() {
+      document.querySelectorAll('.p-filter-btn').forEach(b => {
+        const act = b.dataset.pfilter === pupukFilter;
+        b.className = 'p-filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold border ' + (
+          act ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 border-zinc-900' : 'border-zinc-200 dark:border-zinc-700 text-zinc-500'
+        );
+      });
+      const list = db.pupukLogs.filter(l => pupukFilter === 'Semua' || l.metode === pupukFilter);
+      const el = document.getElementById('pupuk-history-list');
+      if (list.length === 0) {
+        el.innerHTML = `<p class="py-6 text-center text-xs text-zinc-500">Belum ada riwayat pupuk bawah.</p>`;
+        return;
+      }
+      el.innerHTML = list.map(l => `
+        <div class="py-3 flex items-start justify-between gap-3">
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-400">${l.metode}${l.metode === 'Kocor' ? ' ' + l.volume_air + 'L' : ''}</span>
+              <span class="num text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">${l.tanggal} · ${l.jam} (${formatHST(l.hst)})</span>
+            </div>
+            <p class="text-xs font-medium text-zinc-800 dark:text-zinc-200">${(l.items || []).map(i => `${i.nama} <b>${i.qty_input}${i.unit_input}</b>`).join(' + ')}</p>
+            ${l.catatan ? `<p class="text-[11px] text-zinc-500 italic">"${l.catatan}"</p>` : ''}
+          </div>
+          <button onclick="deletePupukLog('${l.id}')" class="text-[11px] font-semibold text-[#B91C1C] dark:text-red-400 hover:underline shrink-0">Hapus</button>
+        </div>`).join('');
+    }
+
+    function deletePupukLog(id) {
+      const log = db.pupukLogs.find(x => x.id === id);
+      if (!log) return;
+      askConfirm('Hapus Log & Kembalikan Stok', 'Menghapus transaksi ini akan otomatis mengembalikan stok bahan ke Master Gudang. Lanjutkan?', () => {
+        (log.items || []).forEach(it => {
+          const g = db.gudang.find(x => x.id === it.barang_id);
+          if (g) g.stok = Number((Number(g.stok) + Number(it.qty_base || 0)).toFixed(4));
+        });
+        db.pupukLogs = db.pupukLogs.filter(x => x.id !== id);
+        saveDB(true);
+        renderPupukHistory();
+        refreshItemDropdowns('pupuk');
+        showToast('Log dihapus & stok dikembalikan ke gudang.');
+      });
+    }
+
+    // =========================================================================
+    // 9. SPRAY + 9-RULE FORBIDDEN MIX WARNING ENGINE
+    // =========================================================================
+    function evaluateSprayWarnings() {
+      const tgl = document.getElementById('spray-tgl').value || todayISO();
+      const jam = document.getElementById('spray-jam').value || nowTimeHM();
+      const hst = calcHSTNumber(tgl);
+      document.getElementById('spray-hst-badge').textContent = formatHST(hst);
+
+      const items = collectRowItems('spray');
+      const tags = items.map(i => i.tag);
+      const warnings = [];
+
+      // 1. Chloroisobromine single-only
+      if (tags.includes('chloroisobromine') && items.length > 1) {
+        warnings.push({ level: 'danger', title: 'BAHAYA MUTLAK (Chloroisobromine)', msg: 'Oksidator kuat! Wajib aplikasi TUNGGAL tanpa campuran apa pun.' });
+      }
+      // 2. Manohara CaCO3 alkaline reaction
+      const manoharaBad = ['asam_fosfit', 'mankozeb', 'fosfat_map_mkp', 'da6_zpt', 'azox_175ec', 'asam_amino'];
+      if (tags.includes('kalsium_basa_manohara') && tags.some(t => manoharaBad.includes(t))) {
+        warnings.push({ level: 'danger', title: 'BAHAYA ENDAPAN / RUSAK AKTIF (Manohara CaCO3)', msg: 'Reaksi basa! Menetralisir fosfit, menghidrolisis mankozeb/DA-6, atau mengendapkan fosfat. Wajib spray tunggal!' });
+      }
+      // 3. Azox + Trisiloksan phytotoxic
+      if (tags.includes('azox_175ec') && tags.includes('trisiloksan')) {
+        warnings.push({ level: 'danger', title: 'BAHAYA FITOTOKSIK (Azox + Trisiloksan)', msg: 'LARANGAN LABEL! Azoxystrobin + Trisiloksan memicu fitotoksisitas/daun terbakar.' });
+      }
+      // 4. Tank A/B Ca Nitrat + Fosfat/Sulfat/Fosfit
+      if (tags.includes('kalsium_nitrat') && (tags.includes('fosfat_map_mkp') || tags.includes('sulfat_za_zk_mgs') || tags.includes('asam_fosfit'))) {
+        warnings.push({ level: 'danger', title: 'BAHAYA ENDAPAN TANK A/B', msg: 'Endapan gips/kalsium fosfat! Pisahkan hari aplikasi.' });
+      }
+      // 5. Azox < 42 HST stunting
+      if (tags.includes('azox_175ec') && hst < 42) {
+        warnings.push({ level: 'danger', title: `BAHAYA STUNTING AKAR (${formatHST(hst)})`, msg: 'DILARANG sebelum 42 HST! Risiko stunting akar & menghambat pertumbuhan vegetatif.' });
+      }
+      // 6. Abamectin + Emamectin IRAC 6
+      if (tags.includes('abamectin_irac6') && tags.includes('emamectin_irac6')) {
+        warnings.push({ level: 'warn', title: 'PERINGATAN RESISTENSI (IRAC 6)', msg: 'Tumpang tindih grup saraf IRAC 6! Mempercepat resistensi hama.' });
+      }
+      // 7. Hayati + Fungisida/Bakterisida
+      const killHayati = ['mankozeb', 'azox_175ec', 'asam_fosfit', 'chloroisobromine'];
+      if (tags.includes('hayati_mikroba') && tags.some(t => killHayati.includes(t))) {
+        warnings.push({ level: 'warn', title: 'PERINGATAN HAYATI', msg: 'Fungisida/bakterisida membunuh mikroba hayati!' });
+      }
+      // 8. Jam Terik 10:00 - 14:30
+      if (jam >= '10:00' && jam <= '14:30' && (tags.includes('azox_175ec') || tags.includes('trisiloksan') || tags.includes('ga3_hormon'))) {
+        warnings.push({ level: 'warn', title: 'PERINGATAN JAM TERIK (10:00–14:30)', msg: 'Suhu siang 20–40 mdpl terik! Semprot bahan ini wajib sore (<28°C / >15:30).' });
+      }
+      // 9. Same-day Rain
+      const rainSameDay = db.cuacaLogs.find(c => c.tanggal === tgl);
+      if (rainSameDay) {
+        warnings.push({ level: 'warn', title: 'PERINGATAN HUJAN', msg: `Tanggal ini tercatat HUJAN (jam ${rainSameDay.jam_mulai}–${rainSameDay.jam_selesai}). Pastikan jeda aman agar obat tidak tercuci!` });
+      }
+
+      const cont = document.getElementById('spray-warnings-container');
+      if (warnings.length === 0) {
+        cont.classList.add('hidden');
+        cont.innerHTML = '';
+      } else {
+        cont.classList.remove('hidden');
+        cont.innerHTML = warnings.map(w => {
+          const isDanger = w.level === 'danger';
+          return `
+            <div class="rounded-xl p-3 border text-xs ${isDanger
+              ? 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-900 text-[#B91C1C] dark:text-red-300'
+              : 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900 text-[#B45309] dark:text-amber-300'}">
+              <p class="font-extrabold">${isDanger ? '⛔' : '⚠'} ${w.title}</p>
+              <p class="mt-0.5 leading-relaxed">${w.msg}</p>
+            </div>`;
+        }).join('');
+      }
+      return warnings;
+    }
+
+    function saveSprayLog() {
+      const items = collectRowItems('spray');
+      if (items.length === 0) return showToast('Pilih minimal 1 bahan spray & isi jumlahnya.', 'error');
+
+      const tgl = document.getElementById('spray-tgl').value || todayISO();
+      const jam = document.getElementById('spray-jam').value || nowTimeHM();
+      const vol = parseFloat(document.getElementById('spray-vol').value) || 40;
+      const catatan = document.getElementById('spray-catatan').value.trim();
+      const warnings = evaluateSprayWarnings();
+
+      items.forEach(it => {
+        const g = db.gudang.find(x => x.id === it.barang_id);
+        if (g) g.stok = Math.max(0, Number((Number(g.stok) - it.qty_base).toFixed(4)));
+      });
+
+      db.sprayLogs.unshift({
+        id: uid(),
+        tanggal: tgl,
+        jam,
+        hst: calcHSTNumber(tgl),
+        volume_tangki: vol,
+        items,
+        nutrients: calcNutrientsFromItems(items),
+        warnings: warnings.map(w => w.title),
+        catatan
+      });
+      saveDB(true);
+
+      document.getElementById('spray-items-container').innerHTML = '';
+      addSprayRow();
+      document.getElementById('spray-catatan').value = '';
+      evaluateSprayWarnings();
+      renderSprayHistory();
+      showToast('Transaksi Spray tersimpan & stok terpotong.');
+    }
+
+    function renderSprayHistory() {
+      const el = document.getElementById('spray-history-list');
+      if (db.sprayLogs.length === 0) {
+        el.innerHTML = `<p class="py-6 text-center text-xs text-zinc-500">Belum ada riwayat spray.</p>`;
+        return;
+      }
+      el.innerHTML = db.sprayLogs.map(l => `
+        <div class="py-3 flex items-start justify-between gap-3">
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 text-[#B45309] dark:text-amber-400">Tangki ${l.volume_tangki}L</span>
+              <span class="num text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">${l.tanggal} · ${l.jam} (${formatHST(l.hst)})</span>
+              ${(l.warnings && l.warnings.length > 0) ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-950/60 text-[#B91C1C] dark:text-red-400">⚠ ${l.warnings.length} Peringatan</span>` : ''}
+            </div>
+            <p class="text-xs font-medium text-zinc-800 dark:text-zinc-200">${(l.items || []).map(i => `${i.nama} <b>${i.qty_input}${i.unit_input}</b>`).join(' + ')}</p>
+            ${l.catatan ? `<p class="text-[11px] text-zinc-500 italic">"${l.catatan}"</p>` : ''}
+          </div>
+          <button onclick="deleteSprayLog('${l.id}')" class="text-[11px] font-semibold text-[#B91C1C] dark:text-red-400 hover:underline shrink-0">Hapus</button>
+        </div>`).join('');
+    }
+
+    function deleteSprayLog(id) {
+      const log = db.sprayLogs.find(x => x.id === id);
+      if (!log) return;
+      askConfirm('Hapus Log Spray & Kembalikan Stok', 'Stok bahan spray akan otomatis dikembalikan ke Master Gudang. Lanjutkan?', () => {
+        (log.items || []).forEach(it => {
+          const g = db.gudang.find(x => x.id === it.barang_id);
+          if (g) g.stok = Number((Number(g.stok) + Number(it.qty_base || 0)).toFixed(4));
+        });
+        db.sprayLogs = db.sprayLogs.filter(x => x.id !== id);
+        saveDB(true);
+        renderSprayHistory();
+        refreshItemDropdowns('spray');
+        showToast('Log spray dihapus & stok dikembalikan.');
+      });
+    }
+
+    // =========================================================================
+    // 10. WEEKLY pH TRACKER & RAIN LOG
+    // =========================================================================
+    function initPhPoints() {
+      const grid = document.getElementById('ph-points-grid');
+      if (grid.children.length === 0) {
+        for (let i = 1; i <= 5; i++) addPhPointInput();
+      }
+    }
+
+    function addPhPointInput() {
+      const grid = document.getElementById('ph-points-grid');
+      const idx = grid.children.length + 1;
+      const div = document.createElement('div');
+      div.innerHTML = `
+        <label class="block text-[10px] font-semibold text-zinc-500 mb-0.5">Titik ${idx}</label>
+        <input type="number" min="3.0" max="9.0" step="0.1" placeholder="6.0" oninput="updatePhLivePreview()" class="ph-pt-input w-full px-2.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs num font-semibold" />`;
+      grid.appendChild(div);
+    }
+
+    function getPhAdvice(avg) {
+      if (avg < 5.8) return { text: 'Asam! Hujan mencuci basa. Disarankan kocor/tabur Dolomit halus & tunda pemakaian ZA berlebih.', color: 'text-[#B91C1C] dark:text-red-400' };
+      if (avg <= 6.8) return { text: 'Ideal untuk cabai sawah aluvial. Penyerapan N-P-K-Ca optimal.', color: 'text-[#15803D] dark:text-emerald-400' };
+      return { text: 'Agak basa/tinggi! Jangan tambah Dolomit/Manohara kocor agar P, Zn, Fe, B tidak terkunci.', color: 'text-[#B45309] dark:text-amber-400' };
+    }
+
+    function updatePhLivePreview() {
+      const vals = [...document.querySelectorAll('.ph-pt-input')].map(i => parseFloat(i.value)).filter(v => !isNaN(v) && v >= 3 && v <= 9);
+      const box = document.getElementById('ph-live-preview');
+      if (vals.length === 0) {
+        box.classList.add('hidden');
+        return;
+      }
+      const avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const adv = getPhAdvice(avg);
+      document.getElementById('ph-live-avg').textContent = fmtNum(avg, 2);
+      const advEl = document.getElementById('ph-live-advice');
+      advEl.textContent = adv.text;
+      advEl.className = 'text-xs leading-relaxed font-medium ' + adv.color;
+      box.classList.remove('hidden');
+    }
+
+    function savePhLog() {
+      const vals = [...document.querySelectorAll('.ph-pt-input')].map(i => parseFloat(i.value)).filter(v => !isNaN(v) && v >= 3 && v <= 9);
+      if (vals.length < 5) return showToast('Wajib isi minimal 5 titik sampel pH (rentang 3.0–9.0).', 'error');
+
+      const avg = Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(2));
+      const adv = getPhAdvice(avg);
+      db.phLogs.unshift({
+        id: uid(),
+        tanggal: document.getElementById('ph-tgl').value || todayISO(),
+        jam: document.getElementById('ph-jam').value || nowTimeHM(),
+        rata_rata: avg,
+        titik: vals,
+        saran: adv.text
+      });
+      saveDB(true);
+
+      document.getElementById('ph-points-grid').innerHTML = '';
+      initPhPoints();
+      document.getElementById('ph-live-preview').classList.add('hidden');
+      renderPhAndHujan();
+      showToast(`Pengukuran pH (${fmtNum(avg, 2)}) tersimpan.`);
+    }
+
+    function deletePhLog(id) {
+      askConfirm('Hapus Log pH', 'Hapus catatan pengukuran pH ini?', () => {
+        db.phLogs = db.phLogs.filter(x => x.id !== id);
+        saveDB(true);
+        renderPhAndHujan();
+      });
+    }
+
+    function renderPhChart() {
+      const ctx = document.getElementById('phChart');
+      if (!ctx) return;
+      if (phChartInstance) phChartInstance.destroy();
+      const sorted = [...db.phLogs].sort((a, b) => a.tanggal.localeCompare(b.tanggal));
+      const isDark = db.meta.theme === 'dark';
+      phChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: sorted.map(x => x.tanggal),
+          datasets: [{
+            label: 'pH Rata-rata',
+            data: sorted.map(x => x.rata_rata),
+            borderColor: '#15803D',
+            backgroundColor: 'rgba(21,128,61,0.12)',
+            fill: true,
+            tension: 0.3,
+            pointRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 4.5, max: 7.5, grid: { color: isDark ? '#27272A' : '#F4F4F5' }, ticks: { color: isDark ? '#A1A1AA' : '#71717A' } },
+            x: { grid: { display: false }, ticks: { color: isDark ? '#A1A1AA' : '#71717A' } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }
+
+    function prefillRainToday() {
+      document.getElementById('rain-tgl').value = todayISO();
+      document.getElementById('rain-mulai').value = nowTimeHM();
+      document.getElementById('rain-selesai').value = nowTimeHM();
+      calcRainDuration();
+      document.getElementById('rain-form-card').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function calcRainDuration() {
+      const m = document.getElementById('rain-mulai').value;
+      const s = document.getElementById('rain-selesai').value;
+      if (!m || !s) return 0;
+      const [h1, m1] = m.split(':').map(Number);
+      const [h2, m2] = s.split(':').map(Number);
+      let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+      if (diff < 0) diff += 1440;
+      const hrs = Math.floor(diff / 60);
+      const rem = diff % 60;
+      document.getElementById('rain-durasi-label').textContent = hrs > 0 ? `${hrs} jam ${rem} menit (${diff} mnt)` : `${diff} menit`;
+      return diff;
+    }
+
+    function saveRainLog() {
+      const tgl = document.getElementById('rain-tgl').value || todayISO();
+      const mulai = document.getElementById('rain-mulai').value;
+      const selesai = document.getElementById('rain-selesai').value;
+      if (!mulai || !selesai) return showToast('Isi jam mulai dan jam selesai hujan.', 'error');
+      const durasi = calcRainDuration();
+      db.cuacaLogs.unshift({
+        id: uid(),
+        tanggal: tgl,
+        jam_mulai: mulai,
+        jam_selesai: selesai,
+        durasi_menit: durasi,
+        intensitas: document.getElementById('rain-intensitas').value,
+        catatan: document.getElementById('rain-catatan').value.trim()
+      });
+      saveDB(true);
+      document.getElementById('rain-catatan').value = '';
+      renderPhAndHujan();
+      showToast('Log hujan tersimpan.');
+    }
+
+    function deleteRainLog(id) {
+      askConfirm('Hapus Log Hujan', 'Hapus catatan hujan ini?', () => {
+        db.cuacaLogs = db.cuacaLogs.filter(x => x.id !== id);
+        saveDB(true);
+        renderPhAndHujan();
+      });
+    }
+
+    function renderPhAndHujan() {
+      if (!document.getElementById('ph-tgl').value) document.getElementById('ph-tgl').value = todayISO();
+      if (!document.getElementById('ph-jam').value) document.getElementById('ph-jam').value = nowTimeHM();
+      if (!document.getElementById('rain-tgl').value) document.getElementById('rain-tgl').value = todayISO();
+      initPhPoints();
+
+      // pH Status Banner
+      const badge = document.getElementById('ph-weekly-badge');
+      if (db.phLogs.length > 0) {
+        const last = [...db.phLogs].sort((a, b) => b.tanggal.localeCompare(a.tanggal))[0];
+        const days = Math.floor((new Date(todayISO()) - new Date(last.tanggal)) / 86400000);
+        document.getElementById('ph-last-avg').textContent = fmtNum(last.rata_rata, 2);
+        document.getElementById('ph-last-date').textContent = `${last.tanggal} (${days} hari lalu)`;
+        if (days <= 7) {
+          badge.textContent = '✓ Update Mingguan Aman (≤7 hari)';
+          badge.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border bg-emerald-50 dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
+        } else {
+          badge.textContent = '⚠ Wajib Ukur Ulang (>7 hari)';
+          badge.className = 'px-3 py-1.5 rounded-xl text-xs font-bold border bg-red-50 dark:bg-red-950/60 text-[#B91C1C] dark:text-red-400 border-red-200 dark:border-red-800';
+        }
+      } else {
+        document.getElementById('ph-last-avg').textContent = '—';
+        document.getElementById('ph-last-date').textContent = 'Belum ada data';
+        badge.textContent = 'Belum Pernah Diukur';
+      }
+
+      // pH History
+      const phList = document.getElementById('ph-history-list');
+      phList.innerHTML = db.phLogs.length === 0
+        ? `<p class="py-5 text-center text-xs text-zinc-500">Belum ada riwayat pengukuran pH.</p>`
+        : db.phLogs.map(p => `
+          <div class="py-3 flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="num text-sm font-extrabold text-[#15803D] dark:text-emerald-400">pH ${fmtNum(p.rata_rata, 2)}</span>
+                <span class="num text-[11px] text-zinc-500">${p.tanggal} · ${p.jam}</span>
+              </div>
+              <p class="num text-[11px] text-zinc-500 mt-0.5">${(p.titik || []).map(v => Number(v).toFixed(1)).join(' · ')}</p>
+            </div>
+            <button onclick="deletePhLog('${p.id}')" class="text-[11px] font-semibold text-[#B91C1C] dark:text-red-400 hover:underline">Hapus</button>
+          </div>`).join('');
+      renderPhChart();
+
+      // Today Weather + Monthly Rain Stats
+      const tdy = todayISO();
+      const ym = tdy.slice(0, 7);
+      const todayRains = db.cuacaLogs.filter(c => c.tanggal === tdy);
+      document.getElementById('cuaca-today-status').textContent = todayRains.length > 0
+        ? `Hari Ini: Hujan (${todayRains.length}x kejadian)`
+        : 'Hari Ini: Terang (Default)';
+
+      const monthRains = db.cuacaLogs.filter(c => (c.tanggal || '').startsWith(ym));
+      const uniqueDays = new Set(monthRains.map(c => c.tanggal)).size;
+      const totalMins = monthRains.reduce((s, r) => s + Number(r.durasi_menit || 0), 0);
+      document.getElementById('cuaca-month-stats').textContent = `Bulan ini: ${uniqueDays} hari hujan (${(totalMins / 60).toFixed(1)} jam total)`;
+
+      const rainList = document.getElementById('rain-history-list');
+      rainList.innerHTML = db.cuacaLogs.length === 0
+        ? `<p class="py-5 text-center text-xs text-zinc-500">Belum ada catatan hujan (Default: Terang).</p>`
+        : db.cuacaLogs.map(r => `
+          <div class="py-3 flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-[#1D4ED8] dark:text-blue-400">${r.intensitas}</span>
+                <span class="num text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">${r.tanggal} · ${r.jam_mulai}–${r.jam_selesai} (${r.durasi_menit} mnt)</span>
+              </div>
+              ${r.catatan ? `<p class="text-[11px] text-zinc-500 mt-1">${r.catatan}</p>` : ''}
+            </div>
+            <button onclick="deleteRainLog('${r.id}')" class="text-[11px] font-semibold text-[#B91C1C] dark:text-red-400 hover:underline">Hapus</button>
+          </div>`).join('');
+    }
+
+    // =========================================================================
+    // 11. AUDIT & BENCHMARK + GOOGLE SHEETS SYNC
+    // =========================================================================
+    function setAuditMode(m) {
+      auditMode = m;
+      document.getElementById('audit-mode-hst').className = m === 'hst'
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-zinc-800 shadow-sm'
+        : 'px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-500';
+      document.getElementById('audit-mode-full').className = m === 'full'
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-zinc-800 shadow-sm'
+        : 'px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-500';
+      renderAudit();
+    }
+
+    function renderAudit() {
+      const hst = calcHSTNumber(todayISO());
+      let ratio = 1;
+      let phaseText = 'Target Penuh Musim Tanam (0–112 HST)';
+      if (auditMode === 'hst') {
+        if (hst <= 25) { ratio = 0.20; phaseText = `Milestone 0–25 HST (20% target penuh) · Saat ini: ${formatHST(hst)}`; }
+        else if (hst <= 50) { ratio = 0.50; phaseText = `Milestone 26–50 HST (50% target penuh) · Saat ini: ${formatHST(hst)}`; }
+        else if (hst <= 75) { ratio = 0.80; phaseText = `Milestone 51–75 HST (80% target penuh) · Saat ini: ${formatHST(hst)}`; }
+        else { ratio = 1.00; phaseText = `Milestone 76–112+ HST (100% target penuh) · Saat ini: ${formatHST(hst)}`; }
+      }
+      document.getElementById('audit-phase-info').textContent = phaseText;
+
+      const tot = computeTotalNutrientsGrams();
+      const pop = Math.max(1, Number(db.config.populasi || 2000));
+      const keys = [
+        { k: 'n', label: 'N' }, { k: 'p', label: 'P₂O₅' }, { k: 'k', label: 'K₂O' },
+        { k: 'ca', label: 'CaO' }, { k: 'mg', label: 'MgO' }, { k: 's', label: 'S' }, { k: 'cl', label: 'Cl' }
+      ];
+
+      const actualHa = [];
+      const udinHa = [];
+      const balitsaHa = [];
+
+      const tbody = document.getElementById('audit-table-body');
+      tbody.innerHTML = keys.map(item => {
+        const gPerPlant = tot[item.k] / pop;
+        const kgHa = gPerPlant * 18; // 18.000 plants/ha
+        const udin = BENCHMARKS_FULL.udin[item.k] * ratio;
+        const bal = BENCHMARKS_FULL.balitsa[item.k] * ratio;
+        actualHa.push(Number(kgHa.toFixed(1)));
+        udinHa.push(Number(udin.toFixed(1)));
+        balitsaHa.push(Number(bal.toFixed(1)));
+
+        const pct = udin > 0 ? (kgHa / udin) * 100 : 0;
+        let badge = '';
+        let note = '';
+        if (pct < 80) {
+          badge = `<span class="px-2 py-0.5 rounded-md font-bold bg-amber-50 dark:bg-amber-950/60 text-[#B45309] dark:text-amber-400">Underdosis (${Math.round(pct)}%)</span>`;
+          note = 'Perlu penambahan bertahap.';
+        } else if (pct <= 125) {
+          badge = `<span class="px-2 py-0.5 rounded-md font-bold bg-emerald-50 dark:bg-emerald-950/60 text-[#15803D] dark:text-emerald-400">Sesuai (${Math.round(pct)}%)</span>`;
+          note = 'Rentang optimal.';
+        } else {
+          badge = `<span class="px-2 py-0.5 rounded-md font-bold bg-red-50 dark:bg-red-950/60 text-[#B91C1C] dark:text-red-400">Tinggi (${Math.round(pct)}%)</span>`;
+          note = item.k === 'cl' ? 'Waspada klor berlebih!' : 'Kurangi dosis berikutnya.';
+        }
+
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-bold">${item.label}</td>
+            <td class="py-2.5 px-3 text-right num font-semibold">${fmtNum(gPerPlant, 2)}</td>
+            <td class="py-2.5 px-3 text-right num font-bold text-[#15803D] dark:text-emerald-400">${fmtNum(kgHa, 1)}</td>
+            <td class="py-2.5 px-3 text-right num text-zinc-600 dark:text-zinc-400">${fmtNum(udin, 1)}</td>
+            <td class="py-2.5 px-3 text-right num text-zinc-500">${fmtNum(bal, 1)}</td>
+            <td class="py-2.5 px-3">${badge} <span class="text-[11px] text-zinc-500 ml-1">${note}</span></td>
+          </tr>`;
+      }).join('');
+
+      // Grouped Bar Chart
+      const ctx = document.getElementById('auditChart');
+      if (auditChartInstance) auditChartInstance.destroy();
+      const isDark = db.meta.theme === 'dark';
+      auditChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: keys.map(x => x.label),
+          datasets: [
+            { label: 'Aktual Kebun (kg/ha)', data: actualHa, backgroundColor: '#15803D', borderRadius: 4 },
+            { label: 'Prof. Udin Hujan', data: udinHa, backgroundColor: '#1D4ED8', borderRadius: 4 },
+            { label: 'Balitsa / Kementan', data: balitsaHa, backgroundColor: isDark ? '#52525B' : '#A1A1AA', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { beginAtZero: true, grid: { color: isDark ? '#27272A' : '#F4F4F5' }, ticks: { color: isDark ? '#A1A1AA' : '#71717A' } },
+            x: { grid: { display: false }, ticks: { color: isDark ? '#A1A1AA' : '#71717A' } }
+          },
+          plugins: { legend: { labels: { color: isDark ? '#D4D4D8' : '#3F3F46', boxWidth: 12, font: { size: 11 } } } }
+        }
+      });
+    }
+
+    function renderAuditAndSync() {
+      renderAudit();
+      document.getElementById('gas-url-input').value = db.config.gasUrl || '';
+      document.getElementById('code-gs-block').textContent = CODE_GS_TEMPLATE;
+      updateSyncUI();
+    }
+
+    // =========================================================================
+    // 12. OFFLINE-FIRST AUTO-SYNC GOOGLE SHEETS
+    // =========================================================================
+    function updateSyncUI() {
+      const dot = document.getElementById('sync-dot');
+      const lbl = document.getElementById('sync-label');
+      const lblS = document.getElementById('sync-label-short');
+      const det = document.getElementById('sync-detail-badge');
+      const last = document.getElementById('sync-last-time');
+
+      let text = 'Mode Lokal', short = 'Lokal', dotCls = 'bg-zinc-400';
+      if (db.config.gasUrl) {
+        if (!navigator.onLine || db.meta.syncState === 'pending') {
+          text = 'Menunggu Sinyal (Pending)'; short = 'Pending'; dotCls = 'bg-[#B45309]';
+        } else if (db.meta.syncState === 'syncing') {
+          text = 'Menyinkronkan...'; short = 'Sync...'; dotCls = 'bg-[#1D4ED8] animate-pulse';
+        } else if (db.meta.syncState === 'synced') {
+          text = 'Tersinkron Sheet'; short = 'Synced'; dotCls = 'bg-[#15803D]';
+        } else if (db.meta.syncState === 'error') {
+          text = 'Gagal Sync (Pending)'; short = 'Error'; dotCls = 'bg-[#B91C1C]';
+        }
+      }
+
+      dot.className = 'w-2 h-2 rounded-full ' + dotCls;
+      lbl.textContent = text;
+      lblS.textContent = short;
+      if (det) det.textContent = text;
+      if (last) last.textContent = 'Sinkronisasi terakhir: ' + (db.meta.lastSyncTime ? new Date(db.meta.lastSyncTime).toLocaleString('id-ID') : 'Belum pernah');
+    }
+
+    function openSyncModal() {
+      switchTab('audit_sync');
+      setTimeout(() => document.getElementById('gas-url-input').focus(), 200);
+    }
+
+    async function autoSyncToSheet() {
+      if (!db.config.gasUrl || !navigator.onLine) return;
+      db.meta.syncState = 'syncing';
+      updateSyncUI();
+      try {
+        const res = await fetch(db.config.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'syncAll', payload: db })
+        });
+        const json = await res.json();
+        if (json && json.ok) {
+          db.meta.syncState = 'synced';
+          db.meta.lastSyncTime = json.timestamp || new Date().toISOString();
+          saveDB(false);
+        } else {
+          throw new Error(json?.error || 'Sync gagal');
+        }
+      } catch (err) {
+        db.meta.syncState = 'error';
+        saveDB(false);
+      }
+    }
+
+    async function saveAndTestGasUrl() {
+      const url = document.getElementById('gas-url-input').value.trim();
+      db.config.gasUrl = url;
+      if (!url) {
+        db.meta.syncState = 'local_only';
+        saveDB(false);
+        return showToast('URL dihapus. Kembali ke Mode Lokal.');
+      }
+      saveDB(false);
+      showToast('Menguji koneksi ke Google Sheets...', 'warn');
+      try {
+        const res = await fetch(url + '?action=ping');
+        const json = await res.json();
+        if (json && json.ok) {
+          showToast('Koneksi berhasil! Menyinkronkan data...');
+          await autoSyncToSheet();
+        } else {
+          throw new Error('Respons tidak valid');
+        }
+      } catch (e) {
+        db.meta.syncState = 'error';
+        saveDB(false);
+        showToast('Gagal terhubung. Pastikan URL Web App benar & akses "Anyone".', 'error');
+      }
+    }
+
+    async function manualSyncNow() {
+      if (!db.config.gasUrl) return showToast('Masukkan URL Google Apps Script terlebih dahulu.', 'error');
+      if (!navigator.onLine) return showToast('Perangkat sedang offline. Akan sync otomatis saat sinyal kembali.', 'warn');
+      await autoSyncToSheet();
+      if (db.meta.syncState === 'synced') showToast('Berhasil tersinkron ke Google Sheets!');
+      else showToast('Gagal menyinkronkan ke Sheet.', 'error');
+    }
+
+    async function pullFromSheet() {
+      if (!db.config.gasUrl) return showToast('Masukkan URL Google Apps Script terlebih dahulu.', 'error');
+      if (!navigator.onLine) return showToast('Perangkat sedang offline.', 'error');
+      askConfirm('Tarik Data dari Sheet', 'Data lokal saat ini akan diganti dengan data terbaru dari Google Sheets. Lanjutkan?', async () => {
+        try {
+          const res = await fetch(db.config.gasUrl + '?action=pull');
+          const json = await res.json();
+          if (json && json.ok && json.payload) {
+            const urlBackup = db.config.gasUrl;
+            db = {
+              ...structuredClone(DEFAULT_DB),
+              ...json.payload,
+              config: { ...DEFAULT_DB.config, ...(json.payload.config || {}), gasUrl: urlBackup },
+              meta: { ...db.meta, syncState: 'synced', lastSyncTime: json.timestamp || new Date().toISOString() }
+            };
+            saveDB(false);
+            renderHeader();
+            renderAuditAndSync();
+            showToast('Data berhasil ditarik dari Google Sheets!');
+          } else {
+            throw new Error('Data tidak valid');
+          }
+        } catch (e) {
+          showToast('Gagal menarik data dari Sheet.', 'error');
+        }
+      });
+    }
+
+    function copyCodeGs() {
+      const ta = document.createElement('textarea');
+      ta.value = CODE_GS_TEMPLATE;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Code.gs berhasil disalin ke clipboard!');
+      } catch (e) {
+        showToast('Gagal menyalin otomatis. Silakan salin manual.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function exportJsonBackup() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `orka-farm-backup-${todayISO()}.json`;
+      a.click();
+      showToast('File backup JSON diunduh.');
+    }
+
+    function importJsonBackup(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.config || !Array.isArray(parsed.gudang)) throw new Error('Format tidak valid');
+          db = { ...structuredClone(DEFAULT_DB), ...parsed };
+          saveDB(true);
+          renderHeader();
+          switchTab('beranda');
+          showToast('Backup JSON berhasil diimpor!');
+        } catch (err) {
+          showToast('File JSON tidak valid.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Online / Offline Auto-Sync Listeners
+    window.addEventListener('online', () => {
+      updateSyncUI();
+      if (db.config.gasUrl && (db.meta.syncState === 'pending' || db.meta.syncState === 'error')) {
+        autoSyncToSheet();
+      }
+    });
+    window.addEventListener('offline', () => updateSyncUI());
+
+    // =========================================================================
+    // 13. BOOTSTRAP APPLICATION
+    // =========================================================================
+    window.onload = function () {
+      applyTheme();
+      initPresetDropdown();
+      renderHeader();
+      updateSyncUI();
+      switchTab('beranda');
+    };
+  </script>
+</body>
+</html>
